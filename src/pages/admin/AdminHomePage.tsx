@@ -166,7 +166,7 @@ export default function AdminHomePage() {
   ];
 
   const todos = [
-    m.toGrade > 0 && { icon: Inbox, tone: 'amber', title: `채점 대기 ${m.toGrade}건`, desc: 'AI 채점 후 실무형 문항을 확정하세요', to: '/admin/grading', cta: '채점하기' },
+    m.toGrade > 0 && { icon: Inbox, tone: 'amber', title: `채점 대기 ${m.toGrade}건`, desc: 'AI 자동 채점 후 결과를 검토하세요', to: '/admin/grading', cta: '채점하기' },
     m.today.length > 0 && { icon: Monitor, tone: 'indigo', title: `오늘 시험 ${m.today.length}개`, desc: m.today.map((e) => e.title).join(', '), to: '/examiner/monitor', cta: '모니터링' },
     m.drafts.length > 0 && { icon: FileClock, tone: 'slate', title: `준비 중 회차 ${m.drafts.length}개`, desc: '문항 배정과 응시자 초대를 마무리하세요', to: '/admin/exams', cta: '열기' },
     seatLow && { icon: Ticket, tone: seats === 0 ? 'rose' : 'amber', title: seats === 0 ? '응시권 소진' : `응시권 ${seats}명분 남음`, desc: '새 응시자를 받으려면 응시권을 충전하세요', to: '/admin/billing', cta: '충전' },
