@@ -65,7 +65,7 @@ jobs:
               list=$(ls -1 supabase/functions | grep -v '^_shared$' | sort -u)
             else
               list=$(echo "$changed" | sed -n 's#^supabase/functions/\([^/]*\)/.*#\1#p' \
-                     | grep -v '^_shared$' | sort -u)
+                     | { grep -v '^_shared$' || true; } | sort -u)
             fi
           fi
           if [ -z "$list" ]; then echo "배포할 함수가 없습니다"; fi

@@ -7,7 +7,7 @@ import {
   rubricSlots, summarizeArtifacts, summarizeEvents,
 } from "../_shared/workGrading.ts";
 
-// 실무형(작업형·파일 제출 세트 문항)인가 — 과정 기록·산출물로 채점한다(gradeWorkAnswer).
+// [2026-12 배포] 실무형(작업형·파일 제출 세트 문항)인가 — 과정 기록·산출물로 채점한다(gradeWorkAnswer).
 // 예전에는 '외부 AI 채점 → CSV 업로드'로만 점수가 들어갔다. 이제 플랫폼 안에서 바로 채점한다.
 // 원본에서 "세트 문항"은 곧 작업형 시나리오 묶음이었으므로 set_id 로 판단했다.
 // SaaS 문제은행은 세트를 문항 묶음(패키지)으로도 쓴다 — 객관식·단답 20문항짜리
