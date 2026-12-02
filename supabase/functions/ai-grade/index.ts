@@ -2,8 +2,13 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { AiPaymentRequiredError, AiRateLimitError, chatCompletion } from "../_shared/ai.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { QUESTION_SELECT, toLegacyQuestion } from "../_shared/questionShape.ts";
+import {
+  type AgentEvent, type ArtifactEvidence, buildWorkGradingMessages, isTextArtifact, parseWorkGrading,
+  rubricSlots, summarizeArtifacts, summarizeEvents,
+} from "../_shared/workGrading.ts";
 
-// 외부(에이전트·사람) 채점이 필요한 문항인가.
+// 실무형(작업형·파일 제출 세트 문항)인가 — 과정 기록·산출물로 채점한다(gradeWorkAnswer).
+// 예전에는 '외부 AI 채점 → CSV 업로드'로만 점수가 들어갔다. 이제 플랫폼 안에서 바로 채점한다.
 // 원본에서 "세트 문항"은 곧 작업형 시나리오 묶음이었으므로 set_id 로 판단했다.
 // SaaS 문제은행은 세트를 문항 묶음(패키지)으로도 쓴다 — 객관식·단답 20문항짜리
 // "AI 리터러시 스크리닝"도 세트다. set_id 기준이면 이런 시험은 총점이 영영 안
@@ -39,6 +44,73 @@ async function updateJob(
   }
 }
 
+const MAX_ARTIFACT_READ = 200_000; // 파일 하나에서 읽는 최대 바이트
+const MAX_ARTIFACTS = 8;
+
+/** 실무형 1문항: E2B 과정 기록 + 제출 파일 + 기준표 → AI 채점 */
+async function gradeWorkAnswer(
+  supabase: ReturnType<typeof getClient>,
+  sessionId: string,
+  question: any,
+  answer: any,
+): Promise<{ score: number; feedback: string; slot_scores: Record<string, number> }> {
+  const slots = rubricSlots(question.answer_key, question.max_score);
+
+  const { data: agents } = await supabase
+    .from("exam_agent_sessions").select("id").eq("session_id", sessionId).eq("question_id", question.id);
+  const agentIds = (agents ?? []).map((a: any) => a.id);
+
+  let events: AgentEvent[] = [];
+  let arts: ArtifactEvidence[] = [];
+  if (agentIds.length) {
+    const [{ data: ev }, { data: af }] = await Promise.all([
+      supabase.from("exam_agent_events").select("seq, role, kind, content")
+        .in("agent_id", agentIds).order("seq", { ascending: true }).limit(800),
+      supabase.from("exam_agent_artifacts").select("sandbox_path, storage_path, bytes")
+        .in("agent_id", agentIds).eq("submitted", true).limit(MAX_ARTIFACTS),
+    ]);
+    events = (ev ?? []) as AgentEvent[];
+    for (const a of af ?? []) {
+      const path = String(a.storage_path ?? a.sandbox_path ?? "");
+      const item: ArtifactEvidence = { path: path.split("/agent/").pop() ?? path, bytes: a.bytes ?? null };
+      if (a.storage_path && isTextArtifact(path) && (a.bytes ?? 0) <= MAX_ARTIFACT_READ) {
+        const { data: blob } = await supabase.storage.from("answer-files").download(a.storage_path);
+        if (blob) item.text = await blob.text();
+      }
+      arts.push(item);
+    }
+  }
+
+  const answerText = [answer?.content, answer?.slot_values ? JSON.stringify(answer.slot_values) : ""]
+    .filter((s) => s && String(s).trim() && String(s) !== "{}").join("\n");
+
+  // 아무것도 안 했으면 AI 를 부르지 않는다(비용·오채점 방지)
+  if (!events.length && !arts.length && !answerText) {
+    const zero = Object.fromEntries(slots.map((s) => [s.id, 0]));
+    return { score: 0, slot_scores: zero, feedback: "[AI 실무형 채점]\n작업 기록·제출 파일·답안이 모두 없어 0점입니다." };
+  }
+
+  const raw = await chatCompletion({
+    messages: buildWorkGradingMessages({
+      question: question.content ?? "",
+      slots,
+      answerKey: question.answer_key,
+      answerText,
+      eventsText: summarizeEvents(events),
+      artifactsText: summarizeArtifacts(arts),
+    }),
+    jsonMode: true,
+  });
+  const r = parseWorkGrading(raw, slots);
+
+  // 기준표 배점 합과 문항 배점이 다르면 문항 배점으로 환산한다
+  const slotMax = slots.reduce((a, s) => a + s.max_score, 0);
+  const qMax = Number(question.max_score) || slotMax;
+  const score = slotMax > 0 && slotMax !== qMax ? Math.round((r.score / slotMax) * qMax * 10) / 10 : r.score;
+  const note = slotMax !== qMax ? `\n(기준표 ${r.score}/${slotMax}점 → 문항 배점 환산 ${score}/${qMax}점)` : "";
+  return { score, slot_scores: r.slot_scores, feedback: r.feedback + note };
+}
+
 async function performGrading(jobId: string, session_id: string) {
   const supabase = getClient();
   try {
@@ -68,6 +140,16 @@ async function performGrading(jobId: string, session_id: string) {
     if (!answers || !rawQuestions) throw new Error("Failed to fetch data");
     // 문항은 조직 문제은행 구조(points·answer_key) → 채점 로직이 쓰는 형태로 펼친다.
     const questions = rawQuestions.map(toLegacyQuestion);
+
+    // 실무형은 답안 칸을 비워 두고 E2B 작업·파일 제출만 했을 수 있다. 그래도 채점되도록 빈 답안 행을 만든다.
+    const answered = new Set(answers.map((a: any) => a.question_id));
+    for (const q of questions) {
+      if (!needsExternalGrading(q) || answered.has(q.id)) continue;
+      const { data: row } = await supabase.from("answers")
+        .insert({ org_id: session.org_id, session_id, question_id: q.id, content: "" })
+        .select("*").single();
+      if (row) answers.push(row);
+    }
 
     await updateJob(jobId, { progress: 15 });
 
@@ -133,8 +215,18 @@ async function performGrading(jobId: string, session_id: string) {
       const question = questions.find((q: any) => q.id === answer.question_id);
       if (!question) continue;
 
-      // 외부 채점 대상(작업형·파일 제출)은 스킵 (기존 점수/피드백 보존)
+      // 실무형: E2B 과정 기록·제출 파일·기준표로 플랫폼 안에서 채점
       if (needsExternalGrading(question)) {
+        try {
+          const w = await gradeWorkAnswer(supabase, session_id, question, answer);
+          results.push({ answer_id: answer.id, ...w });
+        } catch (e) {
+          const reason = e instanceof AiRateLimitError ? "요청 한도 초과"
+            : e instanceof AiPaymentRequiredError ? "크레딧 부족"
+            : e instanceof Error ? e.message : "알 수 없는 오류";
+          console.error(`[ai-grade] work grading failed q=${question.id}`, e);
+          results.push({ answer_id: answer.id, score: 0, slot_scores: {}, feedback: `[AI 실무형 채점 실패] ${reason} — 다시 채점하거나 직접 입력하세요.` });
+        }
         const pct = 15 + Math.round(((i + 1) / total) * 75);
         await updateJob(jobId, { progress: pct });
         continue;
@@ -269,14 +361,8 @@ ${val}
       }).eq("id", r.answer_id);
     }
 
-    // 외부 채점 대상 문항이 있으면 AI 채점은 부분 채점이므로 세션 총점/합격여부를 갱신하지 않는다
-    // (외부 AI 에이전트 채점 CSV 업로드가 최종 반영을 수행)
-    const hasSetQuestions = questions.some(needsExternalGrading);
-    if (hasSetQuestions) {
-      console.log(`[ai-grade] session=${session_id} has set questions → skip session total update (external grading required)`);
-      await updateJob(jobId, { status: "completed", progress: 100 });
-      return;
-    }
+    // 실무형까지 모두 채점했으므로 총점·합격 여부를 확정한다.
+    // (채점 CSV 업로드는 사람이 점수를 덮어쓸 때 쓰는 보조 수단으로 남는다)
 
     const maxPossible = questions.reduce((sum: number, q: any) => sum + (q.max_score || 0), 0);
     const rawTotal = results.reduce((sum, r) => sum + r.score, 0);
