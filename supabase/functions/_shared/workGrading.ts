@@ -62,16 +62,17 @@ export function rubricSlots(answerKey: unknown, maxScore: number): RubricSlot[] 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) + `…(이하 ${s.length - n}자 생략)` : s);
 
 /** 과정 기록을 사람이 읽는 대본으로. 너무 길면 앞뒤를 남기고 가운데를 줄인다 */
-export function summarizeEvents(events: AgentEvent[], budget = 14_000): string {
+// 코드·실행 결과는 채점 근거의 핵심이라 넉넉히 보여 준다. 잘린 탓에 응시자가 감점되면 안 된다(E2E: "이하 3081자 생략"으로 감점).
+export function summarizeEvents(events: AgentEvent[], budget = 40_000): string {
   const lines = events
     .slice()
     .sort((a, b) => a.seq - b.seq)
     .map((e) => {
       const c = e.content ?? {};
       if (e.kind === "message") return `[${e.role === "user" ? "응시자" : "AI"}] ${clip(String(c.text ?? ""), 1500)}`;
-      if (e.kind === "tool_call") return `[실행 요청] ${String(c.tool ?? "")} ${clip(JSON.stringify(c.args ?? {}), 800)}`;
-      if (e.kind === "tool_result") return `[실행 결과] ${clip(JSON.stringify(c), 800)}`;
-      if (e.kind === "error") return `[실행 오류] ${clip(JSON.stringify(c), 500)}`;
+      if (e.kind === "tool_call") return `[실행 요청] ${String(c.tool ?? "")} ${clip(JSON.stringify(c.args ?? {}), 6000)}`;
+      if (e.kind === "tool_result") return `[실행 결과] ${clip(JSON.stringify(c), 3000)}`;
+      if (e.kind === "error") return `[실행 오류] ${clip(JSON.stringify(c), 1500)}`;
       if (e.kind === "file_write") return `[파일 생성] ${String(c.path ?? "")}`;
       return `[${e.kind}] ${clip(JSON.stringify(c), 300)}`;
     });
@@ -83,7 +84,7 @@ export function summarizeEvents(events: AgentEvent[], budget = 14_000): string {
   return text;
 }
 
-export function summarizeArtifacts(arts: ArtifactEvidence[], budget = 12_000): string {
+export function summarizeArtifacts(arts: ArtifactEvidence[], budget = 30_000): string {
   if (!arts.length) return "(제출 파일 없음)";
   const per = Math.max(1500, Math.floor(budget / arts.length));
   return arts
