@@ -89,7 +89,8 @@ jobs:
             [ -f "supabase/functions/$fn/index.ts" ] || { echo "::warning::$fn: index.ts 없음, 건너뜀"; continue; }
             echo "::group::deploy $fn"
             # verify_jwt 는 config.toml 에 적힌 함수만 끈다. CLI 가 config 를 읽는다.
-            supabase functions deploy "$fn" --project-ref "${{ steps.cfg.outputs.ref }}" || fail=1
+            # --yes: 새 CLI 는 비대화형(CI)에서 확인 없이는 배포하지 않고 "Nothing was changed" 로 끝난다
+            supabase functions deploy "$fn" --project-ref "${{ steps.cfg.outputs.ref }}" --yes || fail=1
             echo "::endgroup::"
           done < /tmp/fnlist
           exit $fail
