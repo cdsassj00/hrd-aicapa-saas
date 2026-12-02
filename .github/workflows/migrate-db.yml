@@ -1,0 +1,77 @@
+# DB 마이그레이션 자동 적용.
+#
+# 지금까지 마이그레이션은 사람이(또는 에이전트가 Supabase 도구로) 운영 DB 에 직접 실행했다.
+# 그때마다 Supabase 도구가 사람 승인을 요구했고, 승인이 늦으면 작업이 멈췄다.
+# 이제는 PR 로만 바꾼다: PR 에서 tenancy-guard 가 빈 DB 에 전 마이그레이션을 적용해 검사하고,
+# main 에 병합되면 이 워크플로가 "이번 병합에서 새로 추가된" 마이그레이션 파일만 운영에 적용한다.
+#
+# 왜 supabase db push 가 아닌가: 운영 DB 의 적용 기록(schema_migrations)은 그동안 수동 적용으로
+# 쌓여 레포의 파일 번호와 맞지 않는다. db push 는 이 차이를 '미적용'으로 보고 옛 파일을 다시 실행하려 든다.
+# 그래서 병합 커밋에서 새로 추가된(A) 파일만 골라 Management API 로 실행한다.
+#
+# 필요한 것: 레포 시크릿 SUPABASE_ACCESS_TOKEN (deploy-functions 와 같은 것)
+# 수동 재실행: Actions → migrate-db → Run workflow → 파일 이름(쉼표 구분)
+
+name: migrate-db
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+    inputs:
+      files:
+        description: '적용할 마이그레이션 파일 이름(쉼표 구분, 예: 0048_x.sql). 비우면 직전 병합에서 추가된 파일.'
+        required: false
+        default: ''
+
+concurrency:
+  group: migrate-db
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: 대상 파일 고르기
+        id: pick
+        run: |
+          set -euo pipefail
+          manual='${{ github.event.inputs.files }}'
+          if [ -n "$manual" ]; then
+            list=$(echo "$manual" | tr ',' '\n' | sed 's/[[:space:]]//g' | grep -v '^$' | sed 's#^#supabase/migrations/#')
+          else
+            list=$(git diff --name-only --diff-filter=A HEAD~1 HEAD -- 'supabase/migrations/*.sql' || true)
+          fi
+          list=$(echo "$list" | grep -v '^$' | sort || true)
+          if [ -z "$list" ]; then echo "새로 추가된 마이그레이션 없음 (수정만 된 파일은 적용하지 않음)"; fi
+          { echo 'files<<EOF'; echo "$list"; echo 'EOF'; } >> "$GITHUB_OUTPUT"
+
+      - name: 운영 DB 에 적용
+        if: steps.pick.outputs.files != ''
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_ACCESS_TOKEN:-}" ]; then echo "::error::SUPABASE_ACCESS_TOKEN 시크릿이 없습니다"; exit 1; fi
+          ref=$(grep -E '^project_id' supabase/config.toml | head -1 | cut -d'"' -f2)
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            [ -f "$f" ] || { echo "::error::파일 없음: $f"; exit 1; }
+            echo "▶ 적용: $f"
+            body=$(jq -Rs '{query: .}' < "$f")
+            code=$(curl -sS -o resp.json -w '%{http_code}' -X POST \
+              "https://api.supabase.com/v1/projects/$ref/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+              -H 'Content-Type: application/json' \
+              --data "$body")
+            if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+              echo "::error::$f 적용 실패 (HTTP $code)"; cat resp.json; exit 1
+            fi
+            echo "  ✓ 완료"
+          done <<< "${{ steps.pick.outputs.files }}"
