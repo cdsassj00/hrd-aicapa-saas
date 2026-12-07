@@ -69,10 +69,12 @@ describe('응시권(1명 = 1회 응시)', () => {
     expect(seatAmount(1)).toBe(27_500);
     expect(seatAmount(10)).toBe(275_000);
   });
-  it('수량은 1~1000 정수만', () => {
+  it('수량은 1~300 정수만 — 1회 결제 1,000만 원 미만', () => {
     expect(() => seatAmount(0)).toThrow();
     expect(() => seatAmount(1.5)).toThrow();
-    expect(() => seatAmount(1001)).toThrow();
+    expect(() => seatAmount(301)).toThrow();
+    expect(seatAmount(300)).toBe(8_250_000);
+    expect(seatAmount(300)).toBeLessThan(10_000_000);
   });
   it('주문명·주문번호 형식', () => {
     expect(seatOrderName(30)).toBe('AI 역량평가 응시권 30명분');

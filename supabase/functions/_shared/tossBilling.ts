@@ -133,7 +133,9 @@ export const SEAT_PRODUCT = {
   orderName: "AI 역량평가 응시권",
   /** 1명분 공급가(부가세 별도) */
   unitSupplyAmount: 25_000,
-  maxSeatsPerOrder: 1000,
+  /** 1회 결제 상한. 300명분 = 부가세 포함 8,250,000원 — 토스 심사 기준(1회 1,000만 원 미만)에 맞춘다.
+   *  그보다 큰 수량은 기업 계약(세금계산서·계좌이체)으로 받는다. */
+  maxSeatsPerOrder: 300,
 } as const;
 
 /** 수량 → 부가세 포함 결제 금액. 수량은 1 이상 정수만. */

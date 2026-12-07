@@ -15,6 +15,8 @@ import { Ticket, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 // 단가 — supabase/functions/_shared/tossBilling.ts SEAT_PRODUCT, 랜딩 #pricing, refund.html 과
 // 같은 값이어야 한다(카드사 심사가 페이지 금액과 결제 금액을 대조). 실제 금액은 서버가 정한다.
 const UNIT_SUPPLY = 25_000;
+/** 1회 결제 상한 — 서버(SEAT_PRODUCT.maxSeatsPerOrder)와 같아야 한다. 토스 심사: 1회 1,000만 원 미만 */
+const MAX_SEATS = 300;
 const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 const totalOf = (seats: number) => Math.round(UNIT_SUPPLY * seats * 1.1);
 // seat_ledger·seat_orders(0044)는 생성 타입에 아직 없다.
@@ -118,7 +120,7 @@ export default function SeatPurchaseCard() {
     }
   };
 
-  const valid = Number.isInteger(seats) && seats >= 1 && seats <= 1000;
+  const valid = Number.isInteger(seats) && seats >= 1 && seats <= MAX_SEATS;
 
   return (
     <Card>
@@ -142,7 +144,8 @@ export default function SeatPurchaseCard() {
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <div className="text-xs text-muted-foreground mb-1">수량(명)</div>
-            <Input type="number" min={1} max={1000} value={seats} onChange={(e) => setSeats(Math.floor(Number(e.target.value)))} className="w-28" />
+            <Input type="number" min={1} max={MAX_SEATS} value={seats} onChange={(e) => setSeats(Math.floor(Number(e.target.value)))} className="w-28" />
+            <div className="mt-1 text-[11px] text-muted-foreground">1회 최대 {MAX_SEATS}명분 · 그 이상은 <a href="/landing.html#inquiry" className="underline">기업 계약 문의</a></div>
           </div>
           <div className="text-sm">
             1인당 {won(UNIT_SUPPLY)} (부가세 별도) × {valid ? seats : '-'}명 ={' '}
