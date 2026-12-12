@@ -4,9 +4,12 @@
 
 const SDK_URL = 'https://js.tosspayments.com/v2/standard';
 
+import { resolveSeatClientKey } from './billingStatus';
+
 export const TOSS_CLIENT_KEY = import.meta.env.VITE_TOSS_CLIENT_KEY?.trim() ?? '';
-/** 일반 결제(1회) MID 의 클라이언트 키. 정기결제(빌링) MID 와 다를 수 있다. 없으면 위 키를 쓴다. */
-export const TOSS_PAYMENT_CLIENT_KEY = import.meta.env.VITE_TOSS_PAYMENT_CLIENT_KEY?.trim() || TOSS_CLIENT_KEY;
+/** 응시권(일반 결제 1회) MID 의 클라이언트 키. 빌링 키로 대체하지 않는다 — 없거나 빌링 키와 같으면 ''.
+ *  빌링 계약(bill_aihrdye9r)은 단건결제 승인 범위로 확인되지 않았다. 서버(seat-checkout)도 같은 규칙으로 막는다. */
+export const TOSS_PAYMENT_CLIENT_KEY = resolveSeatClientKey(import.meta.env.VITE_TOSS_PAYMENT_CLIENT_KEY, TOSS_CLIENT_KEY);
 
 interface TossBillingAuthRequest {
   method: 'CARD';
