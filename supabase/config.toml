@@ -11,3 +11,7 @@ verify_jwt = false
 # 막는 쪽이 낫다 — 토큰 없는 요청이 함수 본문에 닿을 이유가 없다.
 [functions.exam-agent]
 verify_jwt = true
+
+# 토스페이먼츠가 직접 호출 — Supabase JWT 대신 토스 서명(HMAC)으로 검증한다.
+[functions.toss-webhook]
+verify_jwt = false

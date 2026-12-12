@@ -137,6 +137,20 @@ Cloudflare 의 `hrd-aicapa-saas` 는 정적 자산 Worker 라 런타임 시크�
 빌링 MID 의 키는 빌링 계약이 진행된 뒤에야 개발자센터 키 목록에 나타난다(추가 계약마다 MID·키 세트가
 새로 발급). 목록에 없으면 다른 MID 키로 대체하지 말고 계약 상태부터 확인한다.
 
+### 7-1. 자동 재결제·웹훅·응시권 판매 스위치 (0048 이후)
+
+| 이름 | 위치 | 없으면 | 비고 |
+|---|---|---|---|
+| `BILLING_CRON_SECRET` | Supabase Secrets | `billing-renew` 가 항상 503 — **자동 재결제 꺼짐** | 스케줄러가 `x-cron-secret` 헤더로 보낸다. 임의의 긴 난수 |
+| `TOSS_WEBHOOK_SECRET` | Supabase Secrets | `toss-webhook` 503(토스가 최대 7회 재전송) | 빌링 MID 의 **보안 키**(개발자센터 → API 키 → 보안 키). 웹훅 서명 검증용 |
+| `TOSS_PAYMENT_WEBHOOK_SECRET` | Supabase Secrets | 응시권 결제 웹훅 서명 검증 불가 | 일반결제 MID 의 보안 키(응시권 판매를 켤 때만) |
+| `TOSS_BILLING_MID` / `TOSS_PAYMENT_MID` | Supabase Secrets(선택) | mId 대조 생략 | 예: `bill_aihrdye9r`. 조회된 결제의 mId 가 다르면 반영하지 않는다 |
+| `SEAT_SALES_ENABLED` | Supabase Secrets | **응시권 결제 닫힘** | 일반 MID 의 응시권 판매 승인 범위를 사람이 확인한 뒤에만 `true` |
+| `TOSS_PAYMENT_SECRET_KEY` | Supabase Secrets | 응시권 결제 닫힘 | 일반결제 MID 의 시크릿 키. **빌링 키와 같으면 닫힘**(대체 금지) |
+| `VITE_TOSS_PAYMENT_CLIENT_KEY` | Cloudflare 빌드 변수 | 응시권 결제 버튼 비활성 | 일반결제 MID 의 클라이언트 키. 빌링 클라이언트 키와 같으면 비활성 |
+
+응시권(단건) 결제는 더 이상 빌링 키로 대체하지 않는다. 운영 절차는 `docs/BILLING_OPERATIONS.md`.
+
 ## 요약 — 서비스별 "추가로 만들어야 하는 것"
 
 키 발급만으로 끝나지 않는 항목입니다.

@@ -169,3 +169,55 @@ export function confirmPayment(
 ) {
   return post<ConfirmResult>(fetchFn, secretKey, "/v1/payments/confirm", input, input.orderId);
 }
+
+// ---------------------------------------------------------------------------
+// 응시권 결제 판매 스위치
+//
+// 응시권(단건) 결제는 일반결제 MID 의 키로만 받는다. 예전에는 그 키가 없으면 빌링 MID 키로
+// 대신 결제했는데, 빌링 계약(bill_aihrdye9r)은 단건결제 승인 범위로 확인되지 않았다 → 대체를 없앴다.
+// 판매는 아래 셋이 모두 맞을 때만 열린다(하나라도 아니면 결제창을 열지도, 승인하지도 않는다).
+//   1) SEAT_SALES_ENABLED = "true"  — 일반 MID 의 응시권 판매 승인 범위를 사람이 확인한 뒤 켠다
+//   2) TOSS_PAYMENT_SECRET_KEY 가 있다
+//   3) 그 키가 빌링 키(TOSS_SECRET_KEY)와 다르다 — 같은 키를 두 이름에 넣는 우회를 막는다
+// ---------------------------------------------------------------------------
+
+export type SeatGate =
+  | { enabled: true; secretKey: string }
+  | { enabled: false; reason: "disabled" | "no_payment_key" | "same_as_billing_key" };
+
+export function seatSalesGate(env: (name: string) => string | undefined): SeatGate {
+  if ((env("SEAT_SALES_ENABLED") ?? "").trim() !== "true") return { enabled: false, reason: "disabled" };
+  const key = (env("TOSS_PAYMENT_SECRET_KEY") ?? "").trim();
+  if (!key) return { enabled: false, reason: "no_payment_key" };
+  const billing = (env("TOSS_SECRET_KEY") ?? "").trim();
+  if (billing && billing === key) return { enabled: false, reason: "same_as_billing_key" };
+  return { enabled: true, secretKey: key };
+}
+
+// ---------------------------------------------------------------------------
+// 결제 조회 — 웹훅 본문을 믿지 않고 토스에 다시 물어 확정한다(토스 웹훅 가이드 권장).
+// ---------------------------------------------------------------------------
+
+export interface TossPayment {
+  paymentKey: string;
+  orderId: string;
+  status: string;            // READY / IN_PROGRESS / WAITING_FOR_DEPOSIT / DONE / CANCELED / PARTIAL_CANCELED / ABORTED / EXPIRED
+  totalAmount: number;       // 최초 결제 금액(취소해도 그대로)
+  balanceAmount: number;     // 취소 후 남은 금액
+  mId?: string;
+  type?: string;             // NORMAL / BILLING / BRANDPAY
+  cancels?: Array<{ cancelAmount: number; canceledAt?: string; transactionKey?: string; cancelStatus?: string }> | null;
+}
+
+export async function getPayment(fetchFn: FetchLike, secretKey: string, paymentKey: string): Promise<TossPayment> {
+  const res = await fetchFn(`${API_HOST}/v1/payments/${encodeURIComponent(paymentKey)}`, {
+    method: "GET",
+    headers: { Authorization: basicAuth(secretKey) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = data as Partial<TossError>;
+    throw new TossApiError(res.status, e.code ?? "UNKNOWN", e.message ?? `toss get payment ${res.status}`);
+  }
+  return data as TossPayment;
+}
