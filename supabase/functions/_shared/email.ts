@@ -110,7 +110,7 @@ export function renderNotifyEmail(opts: {
     <tr><td align="center">
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e6eaf0;font-family:-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif">
         <tr><td style="background:linear-gradient(100deg,#4f46e5,#7c3aed);padding:22px 24px">
-          <div style="color:#ffffff;font-size:16px;font-weight:800;letter-spacing:-0.01em">AI 역량평가 <span style="opacity:.8;font-weight:600">for Business</span></div>
+          <div style="color:#ffffff;font-size:16px;font-weight:800;letter-spacing:-0.01em">AI-HRD <span style="opacity:.8;font-weight:600">AI 활용 역량평가</span></div>
           <div style="margin-top:6px"><span style="display:inline-block;background:rgba(255,255,255,.18);color:#ffffff;font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px">${escHtml(opts.kicker)}</span></div>
         </td></tr>
         <tr><td style="padding:22px 24px 0">
@@ -123,7 +123,7 @@ export function renderNotifyEmail(opts: {
         <tr><td style="padding:22px 24px 24px">
           <hr style="border:none;border-top:1px solid #eef1f6;margin:0 0 12px">
           <div style="color:#94a3b8;font-size:11.5px;line-height:1.7">
-            (주)한국데이터사이언티스트협회 · AI 역량평가 for Business<br>
+            (주)한국데이터사이언티스트협회 · AI-HRD<br>
             <a href="https://ai-hrd.com" style="color:#6366f1;text-decoration:none">ai-hrd.com</a>
           </div>
         </td></tr>

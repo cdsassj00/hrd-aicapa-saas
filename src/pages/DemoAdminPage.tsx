@@ -7,6 +7,8 @@ import {
   Award, ChevronRight, ChevronLeft, X, Users, TrendingUp, FileText, MessageSquare,
 } from 'lucide-react';
 import { DemoSwitch } from '@/components/demo/DemoSwitch';
+import { BrandMark } from '@/components/BrandMark';
+import { PRODUCT_NAME } from '@/lib/brand';
 
 /**
  * 공개 관리자 화면 미리보기 (/demo/admin)
@@ -51,7 +53,11 @@ export default function DemoAdminPage() {
       {/* 상단 바 */}
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Badge variant="secondary" className="gap-1 text-[11px]">
+          <a href="/landing.html" className="flex shrink-0 items-center gap-2" aria-label={`${PRODUCT_NAME} 소개`}>
+            <BrandMark size={24} />
+            <span className="text-[15px] font-semibold tracking-[-0.02em]">{PRODUCT_NAME}</span>
+          </a>
+          <Badge variant="secondary" className="hidden gap-1 whitespace-nowrap text-[11px] sm:inline-flex">
             <Sparkles className="h-3 w-3" /> 관리자 화면 미리보기
           </Badge>
           <div className="ml-auto flex items-center gap-2">

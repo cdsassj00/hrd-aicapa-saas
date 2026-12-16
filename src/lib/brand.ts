@@ -2,14 +2,15 @@
  * 이 제품의 정체성. 원본(champion-monito / aicapa.kr)에서 딸려온 브랜딩을
  * 전부 걷어내고 여기 한 곳으로 모았습니다.
  *
- * 제품명·도메인이 확정되면 **이 파일만** 고치면 됩니다.
+ * 제품명은 **AI-HRD**, 도메인은 ai-hrd.com 으로 확정됐습니다(2026-12).
+ * 이름을 바꿀 때는 **이 파일**을 고치면 됩니다.
  * 단, 아래 두 곳은 TS 모듈을 못 읽으므로 같이 고쳐야 합니다:
  *   - `index.html`        (title / meta / 테마 FOUC 스크립트의 STORAGE_PREFIX)
  *   - `public/landing.html` (랜딩 페이지는 정적 HTML)
  */
 
-/** 제품명. 아직 미확정이라 브랜드가 아닌 서술어를 씁니다. */
-export const PRODUCT_NAME = 'AI 역량평가';
+/** 제품명. 설명이 필요한 곳에서는 PRODUCT_TAGLINE 과 함께 씁니다. */
+export const PRODUCT_NAME = 'AI-HRD';
 
 /** 한 줄 설명. 채용 전형과 재직자 진단 양쪽에 쓰입니다. */
 export const PRODUCT_TAGLINE = '기업 채용·재직자 진단을 위한 AI 활용 역량평가';

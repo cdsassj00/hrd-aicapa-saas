@@ -9,6 +9,8 @@ import {
   CheckCircle2, Circle, FileSpreadsheet, MessageSquare, ArrowUp, X, PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react';
 import { DemoSwitch } from '@/components/demo/DemoSwitch';
+import { BrandMark } from '@/components/BrandMark';
+import { PRODUCT_NAME } from '@/lib/brand';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 
@@ -146,7 +148,11 @@ export default function DemoExamPage() {
     <div className="flex h-screen flex-col bg-slate-50 text-foreground">
       {/* 상단 바 */}
       <header className="z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-white px-4">
-        <Badge variant="secondary" className="gap-1 text-[11px]">
+        <a href="/landing.html" className="flex shrink-0 items-center gap-2" aria-label={`${PRODUCT_NAME} 소개`}>
+          <BrandMark size={24} />
+          <span className="text-[15px] font-semibold tracking-[-0.02em]">{PRODUCT_NAME}</span>
+        </a>
+        <Badge variant="secondary" className="hidden gap-1 whitespace-nowrap text-[11px] sm:inline-flex">
           <Sparkles className="h-3 w-3" /> 응시자 화면 미리보기
         </Badge>
         <div className="hidden md:block"><DemoSwitch current="applicant" /></div>
