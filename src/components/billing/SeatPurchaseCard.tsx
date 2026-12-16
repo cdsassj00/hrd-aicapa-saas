@@ -46,6 +46,19 @@ export default function SeatPurchaseCard() {
     },
   });
 
+  // 판매 스위치는 서버가 쥔다(seat-checkout status): 일반결제 MID 전용 키 + 판매 승인 확인(SEAT_SALES_ENABLED).
+  const { data: sales } = useQuery({
+    queryKey: ['seat-sales-status'],
+    enabled: !!activeOrgId && !!TOSS_PAYMENT_CLIENT_KEY,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke('seat-checkout', { body: { action: 'status' } });
+      if (error) return { enabled: false };
+      return { enabled: data?.enabled === true };
+    },
+  });
+  const salesOpen = !!TOSS_PAYMENT_CLIENT_KEY && sales?.enabled === true;
+
   const { data: ledger = [] } = useQuery({
     queryKey: ['seat-ledger', activeOrgId],
     enabled: !!activeOrgId,
@@ -127,7 +140,7 @@ export default function SeatPurchaseCard() {
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2"><Ticket className="h-5 w-5" />응시권</CardTitle>
-          <span className="text-sm">남은 응시권 <b className="text-lg">{balance ?? '-'}</b>명분</span>
+          <span className="text-sm">남은 응시권 <b className={`text-lg ${(balance ?? 0) < 0 ? 'text-destructive' : ''}`}>{balance ?? '-'}</b>명분</span>
         </div>
         <CardDescription>
           응시자 1명이 시험 1회를 볼 때마다 1명분이 차감됩니다. 필요한 만큼 미리 구매하세요(1회 결제, 자동결제 아님).
@@ -159,12 +172,14 @@ export default function SeatPurchaseCard() {
             <a href="https://ai-hrd.com/refund.html" target="_blank" rel="noopener" className="underline">결제·환불정책</a>을 확인했습니다.
           </span>
         </label>
-        <Button onClick={buy} disabled={!agreed || !valid || busy || !TOSS_PAYMENT_CLIENT_KEY}>
+        <Button onClick={buy} disabled={!agreed || !valid || busy || !salesOpen}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Ticket className="h-4 w-4 mr-2" />}
           {valid ? `${won(totalOf(seats))} 결제하기` : '수량을 확인해 주세요'}
         </Button>
-        {!TOSS_PAYMENT_CLIENT_KEY && (
-          <p className="text-xs text-muted-foreground">결제 설정이 아직 완료되지 않았습니다. 관리자에게 문의해 주세요.</p>
+        {!salesOpen && (
+          <p className="text-xs text-muted-foreground">
+            응시권 온라인 결제는 준비 중입니다. 필요한 수량은 <a href="/landing.html#inquiry" className="underline">기업 계약 문의</a>로 받습니다.
+          </p>
         )}
         {ledger.length > 0 && (
           <table className="w-full text-sm">

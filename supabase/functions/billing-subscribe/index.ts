@@ -3,11 +3,13 @@
 //       (2) authKey → 빌링키 발급, billing_methods 저장(service_role)
 //       (3) 빌링키로 첫 달 결제(부가세 포함 319,000원), billing_payments 기록
 //       (4) subscriptions 를 active 로, 이용기간 = 결제일 ~ +1개월
-// 다음 달 재결제는 같은 빌링키로 별도 스케줄러가 돈다(이 함수 범위 밖).
+// 다음 달 재결제는 billing-renew 가 같은 빌링키로 한다(0048 billing_claim_renewal).
+// 이용기간 끝 = 결제일의 한국 날짜를 매달 유지(1/31 → 2/28 → 3/31), billing_anchor_day 에 저장.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
 import {
-  PRO_PLAN, TossApiError, addOneMonth, chargeBilling, issueBillingKey, makeOrderId, withVat,
+  PRO_PLAN, TossApiError, chargeBilling, issueBillingKey, makeOrderId, withVat,
 } from "../_shared/tossBilling.ts";
+import { anchorDayOf, nextPeriodEnd } from "../_shared/billingRenewal.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -69,6 +71,14 @@ Deno.serve(async (req) => {
     const now = new Date();
     const stillActive = sub?.status === "active" && sub.current_period_end && new Date(sub.current_period_end) > now;
 
+    // 재결제가 처리 중이면 새 첫 달 결제를 만들지 않는다(같은 시기에 두 번 청구 방지).
+    if (sub) {
+      const { count: pending } = await service.from("billing_payments")
+        .select("id", { count: "exact", head: true })
+        .eq("subscription_id", sub.id).eq("status", "PENDING");
+      if (pending) return json({ error: "결제가 처리 중입니다. 잠시 후 다시 시도해 주세요." }, 409);
+    }
+
     // (2) 빌링키 발급
     const issued = await issueBillingKey(fetch, secretKey, authKey, customerKey);
     const cardNumber = issued.cardNumber ?? issued.card?.number ?? null;
@@ -92,12 +102,14 @@ Deno.serve(async (req) => {
     // (3) 첫 달 결제
     const amount = withVat(PRO_PLAN.supplyAmount);
     const orderId = makeOrderId(orgId, now);
-    const periodEnd = addOneMonth(now);
+    const anchorDay = anchorDayOf(now);
+    const periodEnd = nextPeriodEnd(now, anchorDay);
     const base = {
       org_id: orgId,
       subscription_id: sub?.id ?? null,
       order_id: orderId,
       order_name: PRO_PLAN.orderName,
+      kind: "initial",
       amount,
       card_company: issued.cardCompany ?? null,
       card_number: cardNumber,
@@ -131,6 +143,10 @@ Deno.serve(async (req) => {
         current_period_start: now.toISOString(),
         current_period_end: periodEnd.toISOString(),
         cancel_at_period_end: false,
+        cancel_requested_at: null,
+        cancel_requested_by: null,
+        ended_at: null,
+        billing_anchor_day: anchorDay,
         external_ref: customerKey,
       }, { onConflict: "org_id" })
       .select("id")
