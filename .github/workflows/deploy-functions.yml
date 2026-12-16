@@ -41,7 +41,10 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # 고정 버전 — db-guard.yml 과 같은 이유(latest 조회가 API 한도에 걸림)
+          version: 3.6.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: 프로젝트 ref 읽기
         id: cfg

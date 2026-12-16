@@ -24,11 +24,11 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # latest 는 설치 때마다 GitHub API 로 최신 릴리스를 조회한다. 토큰을 줘도
+          # "resolve latest ... rate limit exceeded" 로 설치가 실패한 적이 있다(2026-12-16).
+          # 버전을 고정하면 조회 자체를 하지 않는다. 3.6.0 은 2026-12-16 까지 latest 로 통과하던 버전. 올릴 때는 npm 의 supabase 버전을 확인한다.
+          version: 3.6.0
         env:
-          # setup-cli 가 릴리스를 조회할 때 GitHub API 를 쓰는데, 비인증이면
-          # 러너 공용 IP 의 60req/h 한도에 걸려 "resolve latest ... rate limit exceeded"
-          # 로 CLI 설치 자체가 실패한다. 토큰을 주면 5000req/h 로 올라가 해소된다.
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: 빈 DB 기동 + 마이그레이션 0001부터 전부 적용
