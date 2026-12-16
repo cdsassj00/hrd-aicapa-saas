@@ -20,3 +20,11 @@ psql "$DB_URL" \
   --tuples-only \
   -v ON_ERROR_STOP=1 \
   -f "$ROOT/supabase/tests/rbac_smoke.sql"
+
+echo "▶ 대행 운영 테스트(운영자 참여·해제·대행 조직): ${DB_URL%%\?*}"
+psql "$DB_URL" \
+  --no-psqlrc \
+  --quiet \
+  --tuples-only \
+  -v ON_ERROR_STOP=1 \
+  -f "$ROOT/supabase/tests/managed_operation.sql"
