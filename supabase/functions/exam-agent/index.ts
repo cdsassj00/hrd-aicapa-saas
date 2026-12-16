@@ -23,6 +23,7 @@ import {
   type EventRole,
 } from "../_shared/examAgent.ts";
 import { hasFixture, writeFixtures } from "../_shared/fixtures.ts";
+import { bytesToBase64, mimeOf, previewAllowed } from "../_shared/artifactPreview.ts";
 import { listTools, type McpServerConfig, type McpTool } from "../_shared/mcp.ts";
 import {
   connectSandbox,
@@ -373,6 +374,26 @@ Deno.serve(async (req) => {
 
       const files = await sandbox.listFiles().catch(() => []);
       return json({ ok: true, path: `uploads/${safe}`, bytes: bytes.byteLength, files });
+    }
+
+    if (action === "preview") {
+      // 응시자가 자기 산출물(차트·HTML·표)을 시험 화면 안에서 바로 본다. 보기만 하므로 과정 기록에는 남기지 않는다.
+      const rel = String(body.path ?? "");
+      let bytes: Uint8Array;
+      try {
+        bytes = await sandbox.downloadFile(rel);
+      } catch (e) {
+        return json({ error: e instanceof SandboxPathError ? e.message : "파일을 읽지 못했습니다." }, 400);
+      }
+      const name = rel.split("/").pop() || rel;
+      const allowed = previewAllowed(name, bytes.byteLength);
+      if (!allowed.ok) {
+        return json({
+          ok: false, name, bytes: bytes.byteLength, reason: allowed.reason,
+          error: allowed.reason === "too_large" ? "파일이 커서 미리보기 대신 제출 후 채점 화면에서 확인합니다." : "이 형식은 미리보기를 지원하지 않습니다.",
+        });
+      }
+      return json({ ok: true, name, kind: allowed.kind, mime: mimeOf(name), bytes: bytes.byteLength, content_base64: bytesToBase64(bytes) });
     }
 
     if (action === "submit") {

@@ -13,9 +13,12 @@
 // Anthropic 을 쓰려면 OpenAI 호환 프록시를 두거나 이 모듈에 어댑터를 하나 더
 // 추가하면 된다 — 호출부(채점·문구 정리)는 손대지 않는다.
 
+import type { ContentPart } from "./chatTypes.ts";
+export type { ContentPart };
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
-  content: string;
+  content: string | ContentPart[];
 }
 
 export interface ChatOptions {

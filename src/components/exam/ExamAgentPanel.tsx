@@ -15,8 +15,10 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Bot, Loader2, Paperclip, Play, RefreshCw, Send, Upload,
+  Bot, Eye, Loader2, Paperclip, Play, RefreshCw, Send, Upload,
 } from 'lucide-react';
+import { ArtifactPreviewDialog, base64ToBytes, usePreview } from './ArtifactPreview';
+import { previewKind } from '../../../supabase/functions/_shared/artifactPreview';
 
 type Msg = { role: 'user' | 'assistant'; text: string };
 type SandboxFile = { path: string; name: string; bytes: number; isDir: boolean };
@@ -49,6 +51,8 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
   const [turnsLeft, setTurnsLeft] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const preview = usePreview();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const logRef = useRef<HTMLDivElement>(null);
@@ -150,6 +154,24 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
     [call, toast],
   );
 
+  // 만든 산출물(차트·HTML·표)을 시험 화면 안에서 바로 본다 — 제출 전에 결과를 확인하는 것도 실무 역량이다.
+  const openPreview = useCallback(
+    async (path: string) => {
+      setPreviewing(path);
+      try {
+        const data = await call({ action: 'preview', path });
+        if (!data.ok) throw new Error(String(data.error || '미리보기를 열 수 없습니다.'));
+        preview.open({ name: String(data.name), bytes: base64ToBytes(String(data.content_base64)) });
+      } catch (e) {
+        toast({ title: '미리보기 실패', description: e instanceof Error ? e.message : '다시 시도해 주세요.', variant: 'destructive' });
+      } finally {
+        setPreviewing(null);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- preview.open 은 setState 라 고정
+    [call, toast],
+  );
+
   // 응시자 PC 파일을 작업 폴더로. 과제 자료를 직접 들고 오는 문항이 있다.
   const uploadFile = useCallback(
     async (file: File) => {
@@ -183,6 +205,8 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-card text-foreground">
+      {/* 응시 중에는 내려받기를 막는다 — 시험 자료 유출 방지. 보기만. */}
+      <ArtifactPreviewDialog source={preview.source} onClose={preview.close} allowDownload={false} />
       <header className="flex shrink-0 items-center gap-2 border-b px-4 py-2.5">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500">
           <Bot className="h-3.5 w-3.5 text-white" />
@@ -261,6 +285,17 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
               <div key={f.path} className="flex items-center gap-2 text-[12px]">
                 <span className="min-w-0 flex-1 truncate">{f.name}</span>
                 <span className="shrink-0 text-muted-foreground">{f.bytes}B</span>
+                {previewKind(f.name) !== 'none' && (
+                  <button
+                    type="button"
+                    onClick={() => void openPreview(f.path)}
+                    disabled={previewing === f.path}
+                    className="flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium hover:bg-muted disabled:opacity-50"
+                  >
+                    {previewing === f.path ? <Loader2 className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
+                    보기
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void submitFile(f.path)}

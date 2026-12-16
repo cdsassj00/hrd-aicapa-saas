@@ -9,6 +9,8 @@
 //
 // Deno·Vite 양쪽에서 import 하므로 외부 의존성 없이 순수 TS 로 유지한다(설계문서 §8).
 
+import type { ContentPart } from "./chatTypes.ts";
+
 export interface RubricSlot {
   id: string;
   label: string;
@@ -28,6 +30,15 @@ export interface ArtifactEvidence {
   bytes: number | null;
   /** 텍스트로 읽은 본문(잘린 것). 바이너리면 undefined */
   text?: string;
+  /** 이미지를 채점관에게 첨부했으면 true — 본문 대신 "첨부 이미지 n" 으로 표시 */
+  imageIndex?: number;
+  /** 어디서 왔나: E2B 작업 공간 제출(agent) / 제출 슬롯 업로드(slot) */
+  source?: "agent" | "slot";
+}
+
+export interface GradingImage {
+  path: string;
+  dataUrl: string;
 }
 
 export interface WorkGradeResult {
@@ -89,8 +100,10 @@ export function summarizeArtifacts(arts: ArtifactEvidence[], budget = 30_000): s
   const per = Math.max(1500, Math.floor(budget / arts.length));
   return arts
     .map((a) => {
-      const head = `### ${a.path} (${a.bytes ?? "?"} bytes)`;
-      return a.text != null ? `${head}\n${clip(a.text, per)}` : `${head}\n(본문 미포함 — 이미지·엑셀 등 바이너리)`;
+      const head = `### ${a.path} (${a.bytes ?? "?"} bytes${a.source === "slot" ? ", 제출 슬롯 업로드" : ""})`;
+      if (a.text != null) return `${head}\n${clip(a.text, per)}`;
+      if (a.imageIndex != null) return `${head}\n(이미지 — 아래 [첨부 이미지 ${a.imageIndex}] 로 직접 확인)`;
+      return `${head}\n(본문 미포함 — 엑셀 등 바이너리이거나 크기·개수 한도 초과)`;
     })
     .join("\n\n");
 }
@@ -102,6 +115,8 @@ export function buildWorkGradingMessages(input: {
   answerText: string;
   eventsText: string;
   artifactsText: string;
+  /** 채점관이 직접 볼 이미지(차트 등). 비어 있으면 텍스트만 보낸다 */
+  images?: GradingImage[];
 }) {
   const ak = (input.answerKey ?? {}) as Record<string, unknown>;
   const planted = ak.planted_errors ? `\n[심어 둔 오류 — 응시자가 찾아야 하는 것]\n${JSON.stringify(ak.planted_errors)}` : "";
@@ -115,7 +130,9 @@ export function buildWorkGradingMessages(input: {
     "주어진 채점 기준 항목별로 점수를 매깁니다. 원칙: (1) 기준표에 없는 것으로 점수를 주거나 깎지 않는다. " +
     "(2) 산출물과 실행 기록으로 확인되는 것만 인정한다 — 말로만 했다고 한 것은 인정하지 않는다. " +
     "(3) AI 가 한 일이라도 응시자가 지시·검증해 결과에 반영했다면 응시자의 역량으로 본다. " +
-    "(4) 근거는 기록·파일의 구체적 내용을 짚어 한두 문장으로 쓴다. 반드시 JSON 만 출력한다.";
+    "(4) 근거는 기록·파일의 구체적 내용을 짚어 한두 문장으로 쓴다. " +
+    "(5) 첨부 이미지(차트·그림)는 직접 보고 축·라벨·값·추세가 과제 요구와 맞는지 확인한다. " +
+    "이미지로 확인할 수 없는 것은 추측하지 말고 '확인 불가'라고 근거에 쓴다. 반드시 JSON 만 출력한다.";
 
   const user = `[문항]
 ${input.question}
@@ -135,9 +152,22 @@ ${input.artifactsText}
 다음 JSON 형식으로만 답하세요. scores 에는 위 모든 항목 id 를 빠짐없이 넣습니다.
 {"scores":[{"id":"항목 id","score":정수,"reason":"근거"}],"summary":"전체 평가 한두 문장"}`;
 
+  const images = input.images ?? [];
+  if (!images.length) {
+    return [
+      { role: "system" as const, content: system },
+      { role: "user" as const, content: user },
+    ];
+  }
+  // 이미지는 순서대로 [첨부 이미지 n] 이름표를 붙여 산출물 목록과 맞춘다.
+  const parts: ContentPart[] = [{ type: "text", text: user }];
+  images.forEach((img, i) => {
+    parts.push({ type: "text", text: `[첨부 이미지 ${i + 1}] ${img.path}` });
+    parts.push({ type: "image_url", image_url: { url: img.dataUrl, detail: "high" } });
+  });
   return [
     { role: "system" as const, content: system },
-    { role: "user" as const, content: user },
+    { role: "user" as const, content: parts },
   ];
 }
 
@@ -172,4 +202,23 @@ export function parseWorkGrading(raw: string, slots: RubricSlot[]): WorkGradeRes
     score,
     feedback: `[AI 실무형 채점 — 과정 기록·산출물 근거, 검토 후 수정 가능]\n${lines.join("\n")}${summary}`,
   };
+}
+
+/**
+ * 이미지 첨부 채점 → 모델이 이미지를 거부하면 텍스트만으로 다시 채점하고, 그 사실을 피드백에 남긴다.
+ * isFatal(e) 가 true 인 오류(한도 초과·크레딧 부족)는 재시도하지 않고 그대로 던진다.
+ */
+export async function askWithImageFallback(
+  ask: (withImages: boolean) => Promise<string>,
+  imageCount: number,
+  isFatal: (e: unknown) => boolean,
+): Promise<{ raw: string; note: string }> {
+  if (imageCount === 0) return { raw: await ask(false), note: "" };
+  try {
+    return { raw: await ask(true), note: `\n(첨부 이미지 ${imageCount}개를 직접 보고 채점)` };
+  } catch (e) {
+    if (isFatal(e)) throw e;
+    const raw = await ask(false);
+    return { raw, note: `\n(이미지 ${imageCount}개를 채점 모델이 열지 못해 그림 내용은 확인하지 않았습니다 — 채점자 확인 필요)` };
+  }
 }

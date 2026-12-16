@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/use-toast';
 import CrossTableDialog from '@/components/grading/CrossTableDialog';
 import { normalizeQuestion, getSlotValues, type SubmissionSlot, type NormalizedQuestion } from '@/lib/examStructure';
 import { downloadAnswerBundle, importScoresCsv, type BundleProgress } from '@/lib/examBulkExport';
+import SubmittedArtifacts from '@/components/grading/SubmittedArtifacts';
 
 /** 자동채점: exact / numeric. 결과는 슬롯 만점 또는 0, 사람이 덮어쓸 수 있음. */
 function autoGradeSlot(slot: SubmissionSlot, value: string): { score: number; matched: boolean } | null {
@@ -912,6 +913,10 @@ export default function GradingPage() {
                       );
                     })}
                   </div>
+
+                  {(question?.type === 'work_based' || question?.type === 'file_upload') && selectedSession && question?.id && (
+                    <SubmittedArtifacts sessionId={selectedSession} questionId={question.id} />
+                  )}
 
                   {/* 문제 전체 피드백 */}
                   <div className="space-y-1">
