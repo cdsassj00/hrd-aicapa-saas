@@ -1004,6 +1004,34 @@ export default function ExamPage() {
 
   // 작업형: AI 작업 공간의 작업 폴더와, 답안 칸에서 고른(제출한) 결과물. 문항별로 둔다.
   const [agentFiles, setAgentFiles] = useState<Record<string, SandboxFile[]>>({});
+
+  // AI 작업 공간 폭 — 경계선 드래그로 조절, 브라우저에 기억한다.
+  const AGENT_MIN = 360, AGENT_MAX = 760;
+  const [agentWidth, setAgentWidth] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem('exam.agentWidth'));
+      return v >= AGENT_MIN && v <= AGENT_MAX ? v : 460;
+    } catch { return 460; }
+  });
+  const startAgentResize = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = agentWidth;
+    let last = startW;
+    const onMove = (ev: MouseEvent) => {
+      last = Math.min(AGENT_MAX, Math.max(AGENT_MIN, startW + (startX - ev.clientX)));
+      setAgentWidth(last);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      document.body.style.cursor = '';
+      try { localStorage.setItem('exam.agentWidth', String(last)); } catch { /* 저장 못 해도 동작 */ }
+    };
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, [agentWidth]);
   const [agentSubmitted, setAgentSubmitted] = useState<Record<string, string[]>>({});
 
   // answeredSet: questions/answers/slotValues 가 바뀔 때만 재계산
@@ -1512,6 +1540,30 @@ export default function ExamPage() {
               );
             })}
           </nav>
+
+          {/* 감독 카메라 — 늘 마운트(웹캠·화면공유 스트림을 쥐고 있다). 작게 고정. */}
+          <div className="shrink-0 border-t p-2.5">
+        {session?.exam_id && !onsite && (
+          <DailyProctor
+            examId={session.exam_id}
+            userName={profileName || '응시자'}
+            sessionId={sessionId || ''}
+            preferredVideoDeviceId={preferredVideoDeviceId}
+            onStatusChange={handleProctorStatus}
+            destroyRef={dailyDestroyRef}
+            onVideoElement={setWebcamVideoEl}
+            onWebcamStream={(s) => { setWebcamStream(s); setWebcamStreamState(s); }}
+            onScreenStream={setScreenStream}
+            onError={setProctorError}
+            allowNoScreenShare={exemptions.allow_no_screen_share}
+            allowNoWebcam={exemptions.allow_no_webcam}
+
+          />
+        )}
+            <p className="mt-1.5 px-0.5 text-[10.5px] leading-snug text-muted-foreground">
+              감독 화면은 시험 종료 시까지 켜 두세요.
+            </p>
+          </div>
         </aside>
 
         {/* 가운데 — 문항 */}
@@ -1746,38 +1798,18 @@ export default function ExamPage() {
           </div>
         </div>
 
-        {/* 오른쪽 — 감독 화면 + AI 작업 공간.
-            감독 화면(DailyProctor)은 웹캠·화면공유 스트림을 쥐고 있어 문항이 바뀌어도 늘 마운트된 채로 위에 둔다.
-            시험 에이전트는 샌드박스 문항(tool_req === 'code_sandbox', get_exam_question_tools RPC·0031)에서만
-            아래 칸을 채운다. 대화·실행·생성 파일은 서버에 기록되어 채점 근거가 된다. */}
-        <div className={cn("shrink-0 flex flex-col border-l bg-muted/20 min-h-0", hasAgent ? "w-[440px]" : "w-[320px]")}>
-          <div className={cn("space-y-4 p-4", hasAgent ? "shrink-0" : "flex-1 overflow-y-auto min-h-0")}>
-            {session?.exam_id && !onsite && (
-              <DailyProctor
-                examId={session.exam_id}
-                userName={profileName || '응시자'}
-                sessionId={sessionId || ''}
-                preferredVideoDeviceId={preferredVideoDeviceId}
-                onStatusChange={handleProctorStatus}
-                destroyRef={dailyDestroyRef}
-                onVideoElement={setWebcamVideoEl}
-                onWebcamStream={(s) => { setWebcamStream(s); setWebcamStreamState(s); }}
-                onScreenStream={setScreenStream}
-                onError={setProctorError}
-                allowNoScreenShare={exemptions.allow_no_screen_share}
-                allowNoWebcam={exemptions.allow_no_webcam}
-
-              />
-            )}
-
-            {!hasAgent && (
-              <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
-                감독 화면은 시험 종료 시까지 켜 두세요. 문의는 상단 채팅으로 감독관에게 보낼 수 있습니다.
-              </p>
-            )}
-          </div>
-          {hasAgent && sessionId && question?.id && (
-            <div className="min-h-0 flex-1 border-t">
+        {/* 오른쪽 — AI 작업 공간(샌드박스 문항만). 경계선을 끌어 폭을 바꾼다(기억함).
+            감독 카메라는 왼쪽 문항 목록 아래에 작게 고정 — 채팅 칸 폭과 묶이지 않는다. */}
+        {hasAgent && sessionId && question?.id && (
+          <>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="AI 작업 공간 폭 조절"
+              onMouseDown={startAgentResize}
+              className="w-1.5 shrink-0 cursor-col-resize bg-border/60 transition-colors hover:bg-primary/40 active:bg-primary/60"
+            />
+            <div className="flex min-h-0 shrink-0 flex-col bg-muted/20" style={{ width: agentWidth }}>
               <ExamAgentPanel
                 sessionId={sessionId}
                 questionId={question.id}
@@ -1785,8 +1817,8 @@ export default function ExamPage() {
                 onFilesChange={(f) => setAgentFiles((prev) => ({ ...prev, [question.id]: f }))}
               />
             </div>
-          )}
-        </div>
+          </>
+        )}
 
       </div>
 
