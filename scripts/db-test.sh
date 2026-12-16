@@ -36,3 +36,11 @@ psql "$DB_URL" \
   --tuples-only \
   -v ON_ERROR_STOP=1 \
   -f "$ROOT/supabase/tests/managed_operation.sql"
+
+echo "▶ 테스트 회차 신청 테스트(운영자 체험 응시·재응시): ${DB_URL%%\?*}"
+psql "$DB_URL" \
+  --no-psqlrc \
+  --quiet \
+  --tuples-only \
+  -v ON_ERROR_STOP=1 \
+  -f "$ROOT/supabase/tests/test_exam_apply.sql"
