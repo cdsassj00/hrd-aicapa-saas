@@ -640,27 +640,28 @@ export default function QuestionBankPage() {
       </div>
 
       <Card className="overflow-x-auto">
-        <Table>
+        {/* 행 높이를 고르게: 고정 레이아웃 + 모든 칸 한 줄(넘치면 … / +N) */}
+        <Table className="table-fixed min-w-[1060px]">
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[40px]">
+              <TableHead className="w-[44px]">
                 <Checkbox checked={allFilteredSelected} onCheckedChange={toggleSelectAll} />
               </TableHead>
-              <TableHead className="text-[12px] w-[70px]">{renderSort("code","문제코드")}</TableHead>
-              <TableHead className="text-[12px] w-[70px]">{renderSort("type","유형")}</TableHead>
-              <TableHead className="text-[12px] w-[70px]">{renderSort("grade","등급")}</TableHead>
-              <TableHead className="text-[12px] w-[90px]">{renderSort("category","카테고리")}</TableHead>
-              <TableHead className="text-[12px] w-[50px]">{renderSort("difficulty","난이도")}</TableHead>
+              <TableHead className="text-[12px] w-[84px]">{renderSort("code","문제코드")}</TableHead>
+              <TableHead className="text-[12px] w-[76px]">{renderSort("type","유형")}</TableHead>
+              <TableHead className="text-[12px] w-[60px]">{renderSort("grade","등급")}</TableHead>
+              <TableHead className="text-[12px] w-[100px]">{renderSort("category","카테고리")}</TableHead>
+              <TableHead className="text-[12px] w-[64px]">{renderSort("difficulty","난이도")}</TableHead>
               <TableHead className="text-[12px]">{renderSort("content","문제 내용 (요약)")}</TableHead>
-              <TableHead className="text-[12px] w-[180px]">{renderSort("tags","태그")}</TableHead>
-              <TableHead className="text-[12px] w-[50px]">{renderSort("max_score","배점")}</TableHead>
+              <TableHead className="text-[12px] w-[230px]">{renderSort("tags","태그")}</TableHead>
+              <TableHead className="text-[12px] w-[60px] text-center">{renderSort("max_score","배점")}</TableHead>
               <TableHead className="text-[12px] w-[80px]">{renderSort("created_at","등록일")}</TableHead>
-              <TableHead className="text-[12px] w-[70px]">관리</TableHead>
+              <TableHead className="text-[12px] w-[108px]">관리</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {paged.map(q => (
-              <TableRow key={q.id} className={cn(selectedIds.has(q.id) && 'bg-muted/50')}>
+              <TableRow key={q.id} className={cn('h-12 [&>td]:whitespace-nowrap [&>td]:overflow-hidden', selectedIds.has(q.id) && 'bg-muted/50')}>
                 <TableCell className="py-2">
                   <Checkbox checked={selectedIds.has(q.id)} onCheckedChange={() => toggleSelect(q.id)} />
                 </TableCell>
@@ -671,30 +672,40 @@ export default function QuestionBankPage() {
                   </Badge>
                 </TableCell>
                 <TableCell className="py-2">{q.grade ? <GradeBadge grade={q.grade} className="text-[10px]" /> : <span className="text-[11px] text-muted-foreground">-</span>}</TableCell>
-                <TableCell className="py-2"><Badge variant="outline" className={cn("text-[10px] whitespace-nowrap", categoryColors[q.category])}>{q.category}</Badge></TableCell>
+                <TableCell className="py-2">
+                  {q.category
+                    ? <Badge variant="outline" className={cn("max-w-full truncate text-[10px] whitespace-nowrap", categoryColors[q.category])} title={q.category}>{q.category}</Badge>
+                    : <span className="text-[11px] text-muted-foreground">-</span>}
+                </TableCell>
                 <TableCell className="py-2"><Badge variant="outline" className={cn("text-[10px] whitespace-nowrap", difficultyColors[q.difficulty])}>{difficultyLabels[q.difficulty]}</Badge></TableCell>
-                <TableCell className="text-[12px] py-2 max-w-[300px]">
-                  <div className="flex items-center gap-1 truncate">
+                <TableCell className="text-[12px] py-2">
+                  <div className="flex min-w-0 items-center gap-1" title={q.content.split('\n')[0].replace('## ', '')}>
                     <span className="truncate">{q.content.split('\n')[0].replace('## ', '')}</span>
                     {(q.attachments?.length > 0) && <Paperclip className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
                     {q.allow_file_upload && <span className="text-[9px] text-primary flex-shrink-0">📤</span>}
                   </div>
                 </TableCell>
                 <TableCell className="py-2">
-                  <div className="flex gap-1 flex-wrap">
-                    {((q.viewTags || []) as string[]).slice(0, 3).map((t: string) => (
+                  <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden">
+                    {((q.viewTags || []) as string[]).slice(0, 2).map((t: string) => (
                       <button
                         key={t}
                         onClick={() => setTagFilter(prev => prev.includes(t) ? prev : [...prev, t])}
                         title={`#${t} 필터 추가`}
+                        className="min-w-0 shrink"
                       >
-                        <Badge variant="secondary" className="text-[9px] px-1.5 py-0 whitespace-nowrap hover:bg-primary hover:text-primary-foreground cursor-pointer">
+                        <Badge variant="secondary" className="block max-w-[96px] truncate text-[9px] px-1.5 py-0 whitespace-nowrap hover:bg-primary hover:text-primary-foreground cursor-pointer">
                           #{t}
                         </Badge>
                       </button>
                     ))}
-                    {(q.viewTags || []).length > 3 && (
-                      <span className="text-[9px] text-muted-foreground self-center" title={(q.viewTags || []).slice(3).join(', ')}>+{(q.viewTags || []).length - 3}</span>
+                    {(q.viewTags || []).length > 2 && (
+                      <span
+                        className="shrink-0 rounded-full border px-1.5 text-[9px] text-muted-foreground"
+                        title={((q.viewTags || []) as string[]).map((t) => `#${t}`).join('  ')}
+                      >
+                        +{(q.viewTags || []).length - 2}
+                      </span>
                     )}
                     {(q.viewTags || []).length === 0 && <span className="text-[10px] text-muted-foreground">-</span>}
                   </div>
