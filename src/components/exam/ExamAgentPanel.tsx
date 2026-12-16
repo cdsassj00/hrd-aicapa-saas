@@ -15,30 +15,37 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Bot, Eye, Loader2, Paperclip, Play, RefreshCw, Send, Upload,
+  Bot, Eye, Loader2, Paperclip, Play, RefreshCw, Send,
 } from 'lucide-react';
 import { ArtifactPreviewDialog, base64ToBytes, usePreview } from './ArtifactPreview';
 import { previewKind } from '../../../supabase/functions/_shared/artifactPreview';
+import { taskFilesNotice } from '../../../supabase/functions/_shared/taskFiles';
 
 type Msg = { role: 'user' | 'assistant'; text: string };
-type SandboxFile = { path: string; name: string; bytes: number; isDir: boolean };
+export type SandboxFile = { path: string; name: string; bytes: number; isDir: boolean; task_material?: boolean };
 
 interface Props {
   sessionId: string;
   questionId: string;
   /** 문항이 바뀌면 작업 공간도 바뀐다 */
   questionLabel?: string;
+  /** 작업 폴더가 바뀔 때마다 알린다 — 답안 칸이 제출할 결과물 목록을 그린다 */
+  onFilesChange?: (files: SandboxFile[]) => void;
 }
 
-const GREETING: Msg = {
-  role: 'assistant',
-  text:
-    '작업 공간이 열렸습니다. 과제를 어떻게 풀지 말씀해 주시면 제가 샌드박스에서 직접 실행해 드립니다.\n' +
-    '예) "data.csv 열 구조부터 확인해 줘" · "시간대별 오류율을 계산하는 파이썬 코드를 만들어 돌려 줘"\n\n' +
-    '만든 파일은 아래 목록에 나타나고, [제출]을 누르면 답안으로 올라갑니다.',
-};
+function greeting(taskFiles: number): Msg {
+  const notice = taskFilesNotice(taskFiles);
+  return {
+    role: 'assistant',
+    text:
+      '작업 공간이 열렸습니다. 과제를 어떻게 풀지 말씀해 주시면 제가 샌드박스에서 직접 실행해 드립니다.\n' +
+      (notice ? `${notice} 아래 작업 폴더에서 [과제 자료] 표시로 볼 수 있습니다.\n` : '') +
+      '예) "data.csv 열 구조부터 확인해 줘" · "시간대별 오류율을 계산하는 파이썬 코드를 만들어 돌려 줘"\n\n' +
+      '만든 결과물은 문항 아래 [제출] 칸에서 골라 답안으로 제출합니다.',
+  };
+}
 
-export default function ExamAgentPanel({ sessionId, questionId, questionLabel }: Props) {
+export default function ExamAgentPanel({ sessionId, questionId, questionLabel, onFilesChange }: Props) {
   const { toast } = useToast();
   const [agentId, setAgentId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -47,9 +54,14 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [files, setFiles] = useState<SandboxFile[]>([]);
+  const [files, setFilesState] = useState<SandboxFile[]>([]);
+  const filesCb = useRef(onFilesChange);
+  filesCb.current = onFilesChange;
+  const setFiles = useCallback((f: SandboxFile[]) => {
+    setFilesState(f);
+    filesCb.current?.(f);
+  }, []);
   const [turnsLeft, setTurnsLeft] = useState<number | null>(null);
-  const [submitting, setSubmitting] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const preview = usePreview();
@@ -64,7 +76,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
     setFiles([]);
     setTurnsLeft(null);
     setExpired(false);
-  }, [questionId]);
+  }, [questionId, setFiles]);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
@@ -102,7 +114,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
       const data = await call({ action: 'start' });
       setAgentId(String(data.agent_id));
       setExpired(false);
-      setMsgs((m) => (m.length ? m : [GREETING]));
+      setMsgs((m) => (m.length ? m : [greeting(Number(data.task_files ?? 0))]));
       const f = await call({ action: 'files' }).catch(() => null);
       if (f?.files) setFiles(f.files as SandboxFile[]);
     } catch (e) {
@@ -114,7 +126,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
     } finally {
       setStarting(false);
     }
-  }, [call, toast]);
+  }, [call, setFiles, toast]);
 
   const send = useCallback(async () => {
     const text = input.trim();
@@ -133,26 +145,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
     } finally {
       setBusy(false);
     }
-  }, [agentId, busy, call, input]);
-
-  const submitFile = useCallback(
-    async (path: string) => {
-      setSubmitting(path);
-      try {
-        await call({ action: 'submit', path });
-        toast({ title: '제출됨', description: `${path} 를 답안 파일로 올렸습니다.` });
-      } catch (e) {
-        toast({
-          title: '제출 실패',
-          description: e instanceof Error ? e.message : '다시 시도해 주세요.',
-          variant: 'destructive',
-        });
-      } finally {
-        setSubmitting(null);
-      }
-    },
-    [call, toast],
-  );
+  }, [agentId, busy, call, input, setFiles]);
 
   // 만든 산출물(차트·HTML·표)을 시험 화면 안에서 바로 본다 — 제출 전에 결과를 확인하는 것도 실무 역량이다.
   const openPreview = useCallback(
@@ -200,7 +193,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
         setUploading(false);
       }
     },
-    [call, toast],
+    [call, setFiles, toast],
   );
 
   return (
@@ -278,12 +271,17 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
       {files.length > 0 && (
         <div className="shrink-0 border-t bg-muted/30 px-4 py-2.5">
           <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            생성 파일
+            작업 폴더 <span className="font-normal normal-case tracking-normal">· 제출은 문항 아래 [제출] 칸에서</span>
           </div>
           <div className="max-h-28 space-y-1 overflow-y-auto">
             {files.filter((f) => !f.isDir).map((f) => (
               <div key={f.path} className="flex items-center gap-2 text-[12px]">
                 <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                {f.task_material && (
+                  <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-sky-600/15">
+                    과제 자료
+                  </span>
+                )}
                 <span className="shrink-0 text-muted-foreground">{f.bytes}B</span>
                 {previewKind(f.name) !== 'none' && (
                   <button
@@ -296,17 +294,6 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel }:
                     보기
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => void submitFile(f.path)}
-                  disabled={submitting === f.path}
-                  className="flex shrink-0 items-center gap-1 rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {submitting === f.path
-                    ? <Loader2 className="h-3 w-3 animate-spin" />
-                    : <Upload className="h-3 w-3" />}
-                  제출
-                </button>
               </div>
             ))}
           </div>

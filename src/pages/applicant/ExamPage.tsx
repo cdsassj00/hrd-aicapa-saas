@@ -30,6 +30,8 @@ type QuestionFixture = { question_id: string; path: string; mime_type: string; c
 import { trackAction, flushActions } from '@/lib/userActions';
 import SetScenarioCard from '@/components/exam/SetScenarioCard';
 import SlotAnswerPanel from '@/components/exam/SlotAnswerPanel';
+import AgentSubmitPicker from '@/components/exam/AgentSubmitPicker';
+import type { SandboxFile } from '@/components/exam/ExamAgentPanel';
 import type { QuestionSet, SubmissionSlot } from '@/lib/examStructure';
 import { downloadAttachment, downloadAttachmentsAsZip } from '@/lib/attachmentDownload';
 import ReactMarkdown from 'react-markdown';
@@ -1000,17 +1002,22 @@ export default function ExamPage() {
     [questions, isAllowedQ]
   );
 
+  // 작업형: AI 작업 공간의 작업 폴더와, 답안 칸에서 고른(제출한) 결과물. 문항별로 둔다.
+  const [agentFiles, setAgentFiles] = useState<Record<string, SandboxFile[]>>({});
+  const [agentSubmitted, setAgentSubmitted] = useState<Record<string, string[]>>({});
+
   // answeredSet: questions/answers/slotValues 가 바뀔 때만 재계산
   const answeredSet = useMemo(() => {
     const isAnswered = (q: any) => {
       if (!q) return false;
       if ((answers[q.id] || '').trim().length > 0) return true;
+      if ((agentSubmitted[q.id]?.length ?? 0) > 0) return true;
       const sv = slotValues[q.id];
       if (!sv) return false;
       return Object.values(sv).some(v => (v ?? '').toString().trim().length > 0);
     };
     return new Set(questions.filter(isAnswered).map((q: any) => q.id));
-  }, [questions, answers, slotValues]);
+  }, [questions, answers, slotValues, agentSubmitted]);
 
   const isRestrictedQuestion = question?.type === 'multiple_choice' || question?.type === 'short_answer' || question?.type === 'essay';
   const allAnswered = questions.length > 0 && answeredSet.size === questions.length;
@@ -1601,8 +1608,10 @@ export default function ExamPage() {
 
             <div className="space-y-3 pt-5 mt-2 border-t-2 border-primary/30">
               <div className="flex items-center gap-2">
-                <h3 className="text-[15px] font-bold text-foreground">📝 답안 작성</h3>
-                <span className="text-[11.5px] text-muted-foreground">아래 항목을 채워 제출하세요</span>
+                <h3 className="text-[15px] font-bold text-foreground">{hasAgent ? '📤 제출' : '📝 답안 작성'}</h3>
+                <span className="text-[11.5px] text-muted-foreground">
+                  {hasAgent ? '만든 결과물을 고르고, 필요하면 메모를 남기세요' : '아래 항목을 채워 제출하세요'}
+                </span>
               </div>
 
 
@@ -1638,11 +1647,22 @@ export default function ExamPage() {
                 />
               ) : (
                 <>
+                  {hasAgent && sessionId && (
+                    <AgentSubmitPicker
+                      sessionId={sessionId}
+                      questionId={question.id}
+                      files={agentFiles[question.id] || []}
+                      submitted={agentSubmitted[question.id] || []}
+                      onSubmittedChange={(paths) => setAgentSubmitted((prev) => ({ ...prev, [question.id]: paths }))}
+                    />
+                  )}
                   <Textarea
                     value={answers[question.id] || ''}
                     onChange={(e) => handleAnswerChange(question.id, e.target.value)}
-                    placeholder="답안을 작성하세요..."
-                    className="min-h-[200px] text-[13px]"
+                    placeholder={hasAgent
+                      ? '메모 (선택) — 규격과 다르게 만든 점, AI 결과를 어떻게 검증했는지 적어 주세요'
+                      : '답안을 작성하세요...'}
+                    className={cn(hasAgent ? 'min-h-[84px]' : 'min-h-[200px]', 'text-[13px]')}
                   />
                   <div className="space-y-2">
                     <input
@@ -1762,6 +1782,7 @@ export default function ExamPage() {
                 sessionId={sessionId}
                 questionId={question.id}
                 questionLabel={`${currentQ + 1}번 문항`}
+                onFilesChange={(f) => setAgentFiles((prev) => ({ ...prev, [question.id]: f }))}
               />
             </div>
           )}
