@@ -12,17 +12,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import {
-  ArrowUp, Bot, ChevronDown, Eye, FolderOpen, Loader2, Paperclip, Play, RefreshCw,
-} from 'lucide-react';
+import { Bot, Loader2, Play, RefreshCw } from 'lucide-react';
+import AgentChatView, { type ChatMsg, type WorkFile } from './AgentChatView';
 import { ArtifactPreviewDialog, base64ToBytes, usePreview } from './ArtifactPreview';
-import { previewKind } from '../../../supabase/functions/_shared/artifactPreview';
 import { taskFilesNotice } from '../../../supabase/functions/_shared/taskFiles';
 
-type Msg = { role: 'user' | 'assistant'; text: string };
-export type SandboxFile = { path: string; name: string; bytes: number; isDir: boolean; task_material?: boolean };
+type Msg = ChatMsg;
+export type SandboxFile = WorkFile;
+
+const SUGGESTIONS = [
+  '작업 폴더의 과제 자료를 열어 구조부터 알려 줘',
+  '규격(요구 사항)을 항목별로 정리해 줘',
+  '결과를 원본 자료와 대조해 검증해 줘',
+];
 
 interface Props {
   sessionId: string;
@@ -63,11 +66,8 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
   const [turnsLeft, setTurnsLeft] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previewing, setPreviewing] = useState<string | null>(null);
-  const [filesOpen, setFilesOpen] = useState(true);
   const preview = usePreview();
   const fileRef = useRef<HTMLInputElement>(null);
-
-  const logRef = useRef<HTMLDivElement>(null);
 
   // 문항이 바뀌면 이 문항의 작업 공간으로 갈아탄다.
   useEffect(() => {
@@ -77,10 +77,6 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
     setTurnsLeft(null);
     setExpired(false);
   }, [questionId, setFiles]);
-
-  useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
-  }, [msgs, busy]);
 
   const call = useCallback(
     async (body: Record<string, unknown>) => {
@@ -196,212 +192,78 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
     [call, setFiles, toast],
   );
 
-  const fileList = files.filter((f) => !f.isDir);
   const hasUserMsg = msgs.some((m) => m.role === 'user');
-  const suggestions = [
-    '작업 폴더의 과제 자료를 열어 구조부터 알려 줘',
-    '규격(요구 사항)을 항목별로 정리해 줘',
-    '결과를 원본 자료와 대조해 검증해 줘',
-  ];
 
-  return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-card text-foreground">
-      {/* 응시 중에는 내려받기를 막는다 — 시험 자료 유출 방지. 보기만. */}
-      <ArtifactPreviewDialog source={preview.source} onClose={preview.close} allowDownload={false} />
-      <header className="flex shrink-0 items-center gap-2.5 border-b px-4 py-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 shadow-sm">
-          <Bot className="h-4 w-4 text-white" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold">AI 작업 공간</div>
-          <div className="truncate text-[11.5px] text-muted-foreground">
-            {questionLabel ? `${questionLabel} · ` : ''}
-            {expired ? '샌드박스 만료' : agentId ? '샌드박스 연결됨' : '준비 중'}
-            {turnsLeft !== null ? ` · 남은 대화 ${turnsLeft}회` : ''}
+  const intro = (
+    <>
+      {!agentId && !starting && (
+        <div className="mx-auto max-w-sm rounded-2xl border bg-card p-5 text-center shadow-sm">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500">
+            <Bot className="h-5 w-5 text-white" />
           </div>
-        </div>
-        {agentId && !expired && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/15">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> 연결됨
-          </span>
-        )}
-      </header>
-
-      <div ref={logRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-4 py-5">
-        {!agentId && !starting && (
-          <div className="mx-auto max-w-sm rounded-2xl border bg-card p-5 text-center shadow-sm">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500">
-              <Bot className="h-5 w-5 text-white" />
-            </div>
-            <p className="text-[14px] font-semibold">이 문항은 AI와 함께 풉니다</p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
-              작업 공간을 열면 AI가 과제 자료를 읽고, 코드를 실행하고, 결과 파일을 만듭니다.
-            </p>
-            <Button onClick={() => void start()} className="mt-4 w-full gap-2">
-              <Play className="h-4 w-4" /> 작업 공간 열기
-            </Button>
-          </div>
-        )}
-        {starting && (
-          <div className="flex items-center justify-center gap-2 py-6 text-[13px] text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> 샌드박스를 준비하고 있습니다…
-          </div>
-        )}
-        {expired && agentId && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-800">
-            샌드박스 수명이 끝났습니다. 대화 기록은 남아 있고 작업 폴더는 비워집니다.
-            <Button onClick={() => void start()} size="sm" variant="secondary" className="mt-2 w-full gap-2">
-              <RefreshCw className="h-3.5 w-3.5" /> 다시 열기
-            </Button>
-          </div>
-        )}
-
-        {msgs.map((m, i) => (
-          <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex items-start gap-2.5'}>
-            {m.role === 'assistant' && (
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-500">
-                <Bot className="h-3.5 w-3.5 text-white" />
-              </div>
-            )}
-            <div
-              className={
-                m.role === 'user'
-                  ? 'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-3.5 py-2.5 text-[14px] leading-relaxed text-primary-foreground shadow-sm'
-                  : 'max-w-[92%] min-w-0 whitespace-pre-wrap break-words rounded-2xl rounded-tl-md border bg-card px-3.5 py-2.5 text-[14px] leading-relaxed text-foreground shadow-sm'
-              }
-            >
-              {m.text}
-            </div>
-          </div>
-        ))}
-
-        {agentId && !hasUserMsg && !busy && (
-          <div className="flex flex-wrap gap-2 pl-9">
-            {suggestions.map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setInput(t)}
-                className="rounded-full border bg-card px-3 py-1.5 text-[12px] text-foreground/80 shadow-sm hover:border-primary/40 hover:text-primary"
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {busy && (
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-500">
-              <Bot className="h-3.5 w-3.5 text-white" />
-            </div>
-            <div className="flex items-center gap-2 rounded-2xl border bg-card px-3.5 py-2.5 text-[13px] text-muted-foreground shadow-sm">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> 샌드박스에서 작업 중…
-            </div>
-          </div>
-        )}
-      </div>
-
-      {fileList.length > 0 && (
-        <div className="shrink-0 border-t bg-card">
-          <button
-            type="button"
-            onClick={() => setFilesOpen((v) => !v)}
-            className="flex w-full items-center gap-2 px-4 py-2 text-left text-[12px] font-semibold text-muted-foreground hover:bg-muted/40"
-            aria-expanded={filesOpen}
-          >
-            <FolderOpen className="h-3.5 w-3.5" />
-            작업 폴더 <span className="font-normal">({fileList.length})</span>
-            <span className="ml-1 font-normal">· 제출은 문항 아래 [제출] 칸에서</span>
-            <ChevronDown className={`ml-auto h-3.5 w-3.5 transition-transform ${filesOpen ? '' : '-rotate-90'}`} />
-          </button>
-          {filesOpen && (
-            <div className="max-h-36 space-y-1 overflow-y-auto px-4 pb-2.5">
-              {fileList.map((f) => (
-                <div key={f.path} className="flex items-center gap-2 text-[12.5px]">
-                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                  {f.task_material && (
-                    <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-sky-600/15">
-                      과제 자료
-                    </span>
-                  )}
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{f.bytes.toLocaleString()}B</span>
-                  {previewKind(f.name) !== 'none' && (
-                    <button
-                      type="button"
-                      onClick={() => void openPreview(f.path)}
-                      disabled={previewing === f.path}
-                      className="flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium hover:bg-muted disabled:opacity-50"
-                    >
-                      {previewing === f.path ? <Loader2 className="h-3 w-3 animate-spin" /> : <Eye className="h-3 w-3" />}
-                      보기
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+          <p className="text-[14px] font-semibold">이 문항은 AI와 함께 풉니다</p>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+            작업 공간을 열면 AI가 과제 자료를 읽고, 코드를 실행하고, 결과 파일을 만듭니다.
+          </p>
+          <Button onClick={() => void start()} className="mt-4 w-full gap-2">
+            <Play className="h-4 w-4" /> 작업 공간 열기
+          </Button>
         </div>
       )}
-
-      <div className="shrink-0 border-t bg-card p-3">
-        <input
-          ref={fileRef}
-          type="file"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void uploadFile(f);
-            e.target.value = '';
-          }}
-        />
-        <div className="rounded-2xl border bg-background shadow-sm focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
-          <Textarea
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              const el = e.target;
-              el.style.height = 'auto';
-              el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send();
-              }
-            }}
-            placeholder={agentId ? 'AI에게 지시할 내용을 입력하세요' : '작업 공간을 먼저 열어 주세요'}
-            disabled={!agentId || busy}
-            rows={2}
-            className="min-h-[56px] resize-none border-0 bg-transparent px-3.5 pt-3 text-[14px] leading-relaxed shadow-none focus-visible:ring-0"
-          />
-          <div className="flex items-center justify-between px-2 pb-2">
-            <Button
-              onClick={() => fileRef.current?.click()}
-              disabled={!agentId || busy || uploading}
-              size="sm"
-              variant="ghost"
-              title="내 PC 파일을 작업 폴더에 올리기"
-              className="h-8 gap-1.5 px-2 text-[12px] text-muted-foreground"
-            >
-              {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
-              파일 올리기
-            </Button>
-            <Button
-              onClick={() => void send()}
-              disabled={!agentId || busy || !input.trim()}
-              size="icon"
-              className="h-8 w-8 rounded-full"
-              aria-label="보내기"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </Button>
-          </div>
+      {starting && (
+        <div className="flex items-center justify-center gap-2 py-6 text-[13px] text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> 샌드박스를 준비하고 있습니다…
         </div>
-        <p className="mt-1.5 px-1 text-[10.5px] leading-snug text-muted-foreground">
-          Enter 보내기 · Shift+Enter 줄바꿈 · 대화와 실행 과정은 모두 기록되어 채점에 반영됩니다
-        </p>
-      </div>
-    </div>
+      )}
+      {expired && agentId && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-800">
+          샌드박스 수명이 끝났습니다. 대화 기록은 남아 있고 작업 폴더는 비워집니다.
+          <Button onClick={() => void start()} size="sm" variant="secondary" className="mt-2 w-full gap-2">
+            <RefreshCw className="h-3.5 w-3.5" /> 다시 열기
+          </Button>
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      {/* 응시 중에는 내려받기를 막는다 — 시험 자료 유출 방지. 보기만. */}
+      <ArtifactPreviewDialog source={preview.source} onClose={preview.close} allowDownload={false} />
+      <input
+        ref={fileRef}
+        type="file"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void uploadFile(f);
+          e.target.value = '';
+        }}
+      />
+      <AgentChatView
+        status={
+          (questionLabel ? `${questionLabel} · ` : '') +
+          (expired ? '샌드박스 만료' : agentId ? '샌드박스 연결됨' : '준비 중') +
+          (turnsLeft !== null ? ` · 남은 대화 ${turnsLeft}회` : '')
+        }
+        connected={!!agentId && !expired}
+        intro={intro}
+        msgs={msgs}
+        busy={busy}
+        suggestions={SUGGESTIONS}
+        showSuggestions={!!agentId && !hasUserMsg}
+        files={files}
+        previewing={previewing}
+        onPreview={(path) => void openPreview(path)}
+        input={input}
+        onInputChange={setInput}
+        onSend={() => void send()}
+        inputDisabled={!agentId || busy}
+        placeholder={agentId ? 'AI에게 지시할 내용을 입력하세요' : '작업 공간을 먼저 열어 주세요'}
+        onUpload={() => fileRef.current?.click()}
+        uploading={uploading}
+        footnote="Enter 보내기 · Shift+Enter 줄바꿈 · 대화와 실행 과정은 모두 기록되어 채점에 반영됩니다"
+      />
+    </>
   );
 }
