@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     if (!from) {
       return json({ error: "발신 주소가 없습니다. 조직 설정의 발신 이메일 또는 MAIL_FROM 을 지정하세요." }, 500);
     }
-    const subjectPrefix = brand?.email_subject_prefix || "[AI 역량평가]";
+    const subjectPrefix = brand?.email_subject_prefix || "[AI-HRD]";
 
     const examDate = exam.exam_date
       ? new Date(exam.exam_date).toLocaleString("ko-KR", {

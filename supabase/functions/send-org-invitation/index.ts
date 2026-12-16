@@ -27,7 +27,7 @@ function inviteHtml(orgName: string, roleLabel: string, link: string): string {
   return `<div style="font-family:-apple-system,'Malgun Gothic',sans-serif;max-width:520px;color:#111">
     <h2 style="font-size:18px;margin:0 0 12px"><b>${esc(orgName)}</b> 조직에 초대되었습니다</h2>
     <p style="font-size:14px;color:#333;line-height:1.6">
-      AI 역량평가 플랫폼에서 <b>${esc(roleLabel)}</b> 역할로 초대되었습니다.
+      AI-HRD(AI 활용 역량평가 플랫폼)에서 <b>${esc(roleLabel)}</b> 역할로 초대되었습니다.
       아래 버튼을 눌러 초대를 수락하세요. (초대받은 이메일과 같은 계정으로 로그인해야 합니다.)
     </p>
     <p style="margin:22px 0">
@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
     try {
       await sendEmail({
         to: email,
-        subject: `[${orgName}] AI 역량평가 초대`,
+        subject: `[${orgName}] AI-HRD 초대`,
         html: inviteHtml(orgName, roleLabel, link),
       });
       emailed = true;
