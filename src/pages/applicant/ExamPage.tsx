@@ -1593,7 +1593,7 @@ export default function ExamPage() {
             {currentSet && (
               <SetScenarioCard set={currentSet} questionPosition={setPosition} />
             )}
-            <ExamPolicyBanner questionType={question.type} customTexts={examCustomTexts} />
+            <ExamPolicyBanner questionType={question.type} customTexts={examCustomTexts} inWorkspace={question.tool_req === 'code_sandbox'} />
 
             <div className="flex items-center gap-2">
               <Badge variant="outline" className={cn("text-[11px]", categoryColors[question.category])}>

@@ -20,6 +20,7 @@ const TASK_CSV = [
   'O-0005,C-0877,도서,"₩18,900",완료,3',
 ].join('\n') + '\n… (체험용 일부 — 실제 과제는 320행)\n';
 
+// 체험 AI(demo-chat)가 이 수치를 그대로 말한다 — 바꾸면 supabase/functions/demo-chat/index.ts 의 SYSTEM 도 함께 바꾼다.
 export const OUTPUTS: Record<string, string> = {
   'category_stats.csv': 'category,orders,revenue,avg_ship_days\n생활가전,64,18420000,2.1\n패션,71,9870000,3.4\n식품,58,6230000,1.6\n뷰티,46,5110000,2.8\n도서,32,1290000,2.3\n',
   'summary.md': '# 2분기 주문 분석 요약 (체험 예시)\n\n- 대상: status = 완료 271건 (결측 4건 제외)\n- 매출 1위: 생활가전 18,420,000원\n- 가장 빠른 배송: 식품 평균 1.6일\n- 재구매 고객 비율: 34.7% (customer_id 기준 2회 이상)\n',
