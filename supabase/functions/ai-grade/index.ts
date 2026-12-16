@@ -3,9 +3,12 @@ import { AiPaymentRequiredError, AiRateLimitError, chatCompletion } from "../_sh
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { QUESTION_SELECT, toLegacyQuestion } from "../_shared/questionShape.ts";
 import {
-  type AgentEvent, type ArtifactEvidence, buildWorkGradingMessages, isTextArtifact, parseWorkGrading,
+  askWithImageFallback, type AgentEvent, type ArtifactEvidence, buildWorkGradingMessages, type GradingImage, isTextArtifact, parseWorkGrading,
   rubricSlots, summarizeArtifacts, summarizeEvents,
 } from "../_shared/workGrading.ts";
+import {
+  isVisionImage, slotFileName, slotFilePaths, toDataUrl, VISION_MAX_BYTES, VISION_MAX_IMAGES,
+} from "../_shared/artifactPreview.ts";
 
 // [2026-12 배포] 실무형(작업형·파일 제출 세트 문항)인가 — 과정 기록·산출물로 채점한다(gradeWorkAnswer).
 // 예전에는 '외부 AI 채점 → CSV 업로드'로만 점수가 들어갔다. 이제 플랫폼 안에서 바로 채점한다.
@@ -61,7 +64,26 @@ async function gradeWorkAnswer(
   const agentIds = (agents ?? []).map((a: any) => a.id);
 
   let events: AgentEvent[] = [];
-  let arts: ArtifactEvidence[] = [];
+  const arts: ArtifactEvidence[] = [];
+  const images: GradingImage[] = [];
+
+  // 제출 파일 하나를 채점 증거로: 텍스트는 본문, 래스터 이미지는 채점관에게 첨부(개수·크기 한도 안에서).
+  const addEvidence = async (storagePath: string | null, label: string, bytes: number | null, source: "agent" | "slot") => {
+    const item: ArtifactEvidence = { path: label, bytes, source };
+    if (storagePath && isTextArtifact(label) && (bytes ?? 0) <= MAX_ARTIFACT_READ) {
+      const { data: blob } = await supabase.storage.from("answer-files").download(storagePath);
+      if (blob) item.text = await blob.text();
+    } else if (storagePath && isVisionImage(label) && images.length < VISION_MAX_IMAGES) {
+      const { data: blob } = await supabase.storage.from("answer-files").download(storagePath);
+      if (blob && blob.size <= VISION_MAX_BYTES) {
+        images.push({ path: label, dataUrl: toDataUrl(label, new Uint8Array(await blob.arrayBuffer())) });
+        item.imageIndex = images.length;
+        item.bytes = item.bytes ?? blob.size;
+      }
+    }
+    arts.push(item);
+  };
+
   if (agentIds.length) {
     const [{ data: ev }, { data: af }] = await Promise.all([
       supabase.from("exam_agent_events").select("seq, role, kind, content")
@@ -72,13 +94,13 @@ async function gradeWorkAnswer(
     events = (ev ?? []) as AgentEvent[];
     for (const a of af ?? []) {
       const path = String(a.storage_path ?? a.sandbox_path ?? "");
-      const item: ArtifactEvidence = { path: path.split("/agent/").pop() ?? path, bytes: a.bytes ?? null };
-      if (a.storage_path && isTextArtifact(path) && (a.bytes ?? 0) <= MAX_ARTIFACT_READ) {
-        const { data: blob } = await supabase.storage.from("answer-files").download(a.storage_path);
-        if (blob) item.text = await blob.text();
-      }
-      arts.push(item);
+      await addEvidence(a.storage_path ?? null, path.split("/agent/").pop() ?? path, a.bytes ?? null, "agent");
     }
+  }
+
+  // E2B 밖에서 제출 슬롯으로 올린 파일도 읽는다(예전에는 경로 문자열만 채점관에게 갔다).
+  for (const sp of slotFilePaths(answer?.slot_values, sessionId).slice(0, MAX_ARTIFACTS)) {
+    await addEvidence(sp, slotFileName(sp), null, "slot");
   }
 
   const answerText = [answer?.content, answer?.slot_values ? JSON.stringify(answer.slot_values) : ""]
@@ -90,17 +112,25 @@ async function gradeWorkAnswer(
     return { score: 0, slot_scores: zero, feedback: "[AI 실무형 채점]\n작업 기록·제출 파일·답안이 모두 없어 0점입니다." };
   }
 
-  const raw = await chatCompletion({
+  const ask = (withImages: boolean) => chatCompletion({
     messages: buildWorkGradingMessages({
       question: question.content ?? "",
       slots,
       answerKey: question.answer_key,
       answerText,
       eventsText: summarizeEvents(events),
-      artifactsText: summarizeArtifacts(arts),
+      artifactsText: summarizeArtifacts(withImages ? arts : arts.map(({ imageIndex: _i, ...a }) => a)),
+      images: withImages ? images : [],
     }),
+    // 이미지가 있으면 비전 모델을 따로 지정할 수 있다(없으면 기본 모델 — gpt-4o 계열은 이미지를 받는다).
+    model: withImages ? (Deno.env.get("AI_VISION_MODEL") || undefined) : undefined,
     jsonMode: true,
   });
+
+  // 모델이 이미지를 받지 못하면 텍스트만으로 다시 채점하고, 그림은 사람이 보도록 피드백에 표시한다.
+  const { raw, note: imageNote } = await askWithImageFallback(
+    ask, images.length, (e) => e instanceof AiRateLimitError || e instanceof AiPaymentRequiredError,
+  );
   const r = parseWorkGrading(raw, slots);
 
   // 기준표 배점 합과 문항 배점이 다르면 문항 배점으로 환산한다
@@ -108,7 +138,7 @@ async function gradeWorkAnswer(
   const qMax = Number(question.max_score) || slotMax;
   const score = slotMax > 0 && slotMax !== qMax ? Math.round((r.score / slotMax) * qMax * 10) / 10 : r.score;
   const note = slotMax !== qMax ? `\n(기준표 ${r.score}/${slotMax}점 → 문항 배점 환산 ${score}/${qMax}점)` : "";
-  return { score, slot_scores: r.slot_scores, feedback: r.feedback + note };
+  return { score, slot_scores: r.slot_scores, feedback: r.feedback + note + imageNote };
 }
 
 async function performGrading(jobId: string, session_id: string) {
