@@ -19,6 +19,16 @@ begin
 end $$;
 
 -- 실패해야 하는 문장. 실패하면 true, (실패하지 않으면) false. 에러 메시지 일부를 확인할 수 있다.
+-- 다른 조직 행이 "안 보이는지" 센다. 테이블 권한 자체가 없으면(이미지마다 기본 GRANT 가 다르다)
+-- 그 역시 볼 수 없다는 뜻이므로 0 으로 본다. 다른 오류는 그대로 올린다.
+create or replace function pg_temp.visible_count(_sql text) returns bigint language plpgsql as $$
+declare _n bigint;
+begin
+  execute _sql into _n;
+  return _n;
+exception when insufficient_privilege then
+  return 0;
+end $$;
 create or replace function pg_temp.fails(_sql text, _like text default '%') returns boolean language plpgsql as $$
 begin
   execute _sql;
@@ -174,7 +184,7 @@ select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select pg_temp.assert(pg_temp.fails($$select public.billing_set_cancel_at_period_end('aaaaaaaa-0000-0000-0000-000000000001', true)$$, '%조직 관리자만%'),
   'C1 다른 조직 소유자는 해지 불가');
 select pg_temp.assert(pg_temp.fails($$update public.subscriptions set cancel_at_period_end = true where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$)
-  or (select count(*) from public.subscriptions where org_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0, 'C1 다른 조직 구독은 보이지도 않음');
+  or pg_temp.visible_count($$select count(*) from public.subscriptions where org_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$) = 0, 'C1 다른 조직 구독은 보이지도 않음');
 reset role;
 
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
