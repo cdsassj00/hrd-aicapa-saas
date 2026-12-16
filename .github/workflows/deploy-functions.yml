@@ -42,7 +42,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           # 고정 버전 — db-guard.yml 과 같은 이유(latest 조회가 API 한도에 걸림)
-          version: 2.113.0
+          version: 3.6.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

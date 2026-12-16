@@ -26,8 +26,8 @@ jobs:
         with:
           # latest 는 설치 때마다 GitHub API 로 최신 릴리스를 조회한다. 토큰을 줘도
           # "resolve latest ... rate limit exceeded" 로 설치가 실패한 적이 있다(2026-12-16).
-          # 버전을 고정하면 조회 자체를 하지 않는다. 올릴 때는 로컬 `supabase --version` 과 맞춘다.
-          version: 2.113.0
+          # 버전을 고정하면 조회 자체를 하지 않는다. 3.6.0 은 2026-12-16 까지 latest 로 통과하던 버전. 올릴 때는 npm 의 supabase 버전을 확인한다.
+          version: 3.6.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
