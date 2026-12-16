@@ -86,3 +86,10 @@
 - robots.txt 는 도메인별 생성(앱 도메인은 로그인 뒤 화면 차단, /demo 허용), sitemap.xml 추가
 - 소개 페이지: 검색어 중심 title·description·keywords, canonical, JSON-LD(Organization·WebSite·Service), h1 하나로 정리
 - 남은 일(운영자): 네이버 서치어드바이저·구글 서치콘솔에 사이트 등록 → 소유 확인 값을 landing.html 주석 자리에 넣기 → sitemap.xml 제출
+
+## 공개 체험 = 실제 화면 (2026-12)
+- `/demo`(응시자)와 `/demo/admin`(관리자)은 이제 **실제 제품 화면 코드**(`productRoutes`)를 그대로 띄운다. 예전 체험 전용 화면(DemoExamPage·DemoAdminPage)은 지웠다
+- 다른 것은 세 가지뿐: 메모리 안 가짜 백엔드(`src/demo/fakeSupabase.ts` + `seed.ts`, 운영 DB 에 쓰지 않음), 고정된 체험 사용자(`StaticAuthProvider`), 체험 표시(`DemoModeContext`). ExamPage 는 체험일 때 카메라·녹화·부정행위 차단·이탈 방지를 켜지 않고 카메라 자리에 안내를 둔다
+- AI 작업 공간 대화만 실제 체험 엔드포인트(demo-chat, 3턴)를 부르고 파일·제출은 흉내 낸다
+- 진입은 `src/main.tsx` 에서 갈라 실제 앱과 한 페이지에 섞이지 않는다(앱 안에서 /demo 로 오면 새로 불러옴)
+- 채팅 답변 마크다운 렌더링: `ChatMarkdown`(HTML 미허용)

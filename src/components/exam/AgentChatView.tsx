@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { AlertTriangle, ArrowUp, Bot, ChevronDown, Download, Eye, FolderOpen, Loader2, Paperclip } from 'lucide-react';
+import ChatMarkdown from './ChatMarkdown';
 import { previewKind } from '../../../supabase/functions/_shared/artifactPreview';
 
 export type ChatMsg = { role: 'user' | 'assistant'; text: string };
@@ -89,10 +90,10 @@ export default function AgentChatView(p: Props) {
               className={
                 m.role === 'user'
                   ? 'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary px-3.5 py-2.5 text-[14px] leading-relaxed text-primary-foreground shadow-sm'
-                  : 'max-w-[92%] min-w-0 whitespace-pre-wrap break-words rounded-2xl rounded-tl-md border bg-card px-3.5 py-2.5 text-[14px] leading-relaxed text-foreground shadow-sm'
+                  : 'max-w-[92%] min-w-0 break-words rounded-2xl rounded-tl-md border bg-card px-3.5 py-2.5 text-[14px] leading-relaxed text-foreground shadow-sm'
               }
             >
-              {m.text}
+              {m.role === 'assistant' ? <ChatMarkdown text={m.text} /> : m.text}
             </div>
           </div>
         ))}

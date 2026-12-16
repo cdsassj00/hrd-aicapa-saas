@@ -392,3 +392,9 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
 }
+
+/** 고정된 로그인 정보를 내려 주는 공급자 — 공개 체험(/demo)이 실제 화면을 가짜 사용자로 띄울 때만 쓴다. */
+export function StaticAuthProvider({ value, children }: { value: AuthContextType; children: ReactNode }) {
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+export type { AuthContextType };

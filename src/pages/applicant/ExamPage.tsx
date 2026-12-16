@@ -41,6 +41,7 @@ import { useExamRecorder } from '@/hooks/useExamRecorder';
 import RecordingStatusBadge from '@/components/exam/RecordingStatusBadge';
 import { getSebProof, isInSeb } from '@/lib/seb';
 import SebRequiredNotice from '@/components/exam/SebRequiredNotice';
+import { useDemoMode } from '@/demo/DemoMode';
 
 const categoryColors: Record<string, string> = {
   '생성형AI활용': 'bg-grade-green-bg text-grade-green border-grade-green/20',
@@ -52,6 +53,8 @@ export default function ExamPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { sessionId } = useParams();
+  // 공개 체험(/demo): 같은 화면을 띄우되 카메라·녹화·부정행위 차단·이탈 방지는 켜지 않는다
+  const demo = useDemoMode() === 'applicant';
   const { toast } = useToast();
   // 대기실에서 선택한 웹캠 deviceId — router state 유실 대비해 sessionStorage로 폴백
   const preferredVideoDeviceId: string | undefined =
@@ -71,6 +74,8 @@ export default function ExamPage() {
   const [skipFaceMatch, setSkipFaceMatch] = useState(false);
   // 현장(오프라인) 시험: 원격 감독(화상·녹화·얼굴 감지)을 하지 않는다(0047)
   const [onsite, setOnsite] = useState(false);
+  /** 원격 감독을 하지 않는 경우 — 현장 시험 또는 공개 체험 */
+  const noProctor = onsite || demo;
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState('');
   const [profileName, setProfileName] = useState('');
@@ -79,8 +84,8 @@ export default function ExamPage() {
   const [exemptions, setExemptions] = useState({ allow_no_screen_share: false, allow_no_webcam: false });
   const [sebBlocked, setSebBlocked] = useState(false);
   useEffect(() => {
-    if (onsite) setExemptions({ allow_no_screen_share: true, allow_no_webcam: true });
-  }, [onsite]);
+    if (noProctor) setExemptions({ allow_no_screen_share: true, allow_no_webcam: true });
+  }, [noProctor]);
 
   const [screenSharedOnce, setScreenSharedOnce] = useState(false);
   const dailyDestroyRef = useRef<(() => void) | null>(null);
@@ -97,7 +102,7 @@ export default function ExamPage() {
   // R2 chunk recorder (webcam+mic & screen)
   const { setWebcamStream, setScreenStream, status: recStatus, retry: recRetry } = useExamRecorder({
     sessionId: sessionId || '',
-    enabled: !!sessionId && proctorStatus.connected,
+    enabled: !!sessionId && proctorStatus.connected && !demo,
   });
 
 
@@ -588,6 +593,7 @@ export default function ExamPage() {
 
   // Feature 7: Navigation lock - prevent back/forward and beforeunload
   useEffect(() => {
+    if (demo) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
@@ -608,6 +614,7 @@ export default function ExamPage() {
 
   // 캡쳐 방지 / 복사·드래그 잠금 — 메모장에 직접 타이핑 유도
   useEffect(() => {
+    if (demo) return;
     const isEditable = (el: EventTarget | null) => {
       const node = el as HTMLElement | null;
       if (!node || !node.tagName) return false;
@@ -1353,7 +1360,7 @@ export default function ExamPage() {
         onViolation={(count) => setViolationCount(count)}
         maxViolations={5}
         isTaskQuestion={question?.type === 'work_based' || question?.type === 'file_upload'}
-        enabled={!proctoringDisabledForSet && !isSubmitting && question?.type !== 'work_based' && question?.type !== 'file_upload'}
+        enabled={!demo && !proctoringDisabledForSet && !isSubmitting && question?.type !== 'work_based' && question?.type !== 'file_upload'}
       />
 
       {/* AI 감독: 안면 이탈 감지 (세트 옵션으로 비활성 가능, 시험 알림설정 화이트리스트 적용) */}
@@ -1361,7 +1368,7 @@ export default function ExamPage() {
         videoEl={webcamVideoEl}
         sessionId={sessionId || ''}
         questionIndex={currentQ + 1}
-        enabled={!onsite && !skipFaceMatch && proctorStatus.camOn && !proctoringDisabledForSet && !isSubmitting && (alertAllow('face_missing') || alertAllow('multiple_faces'))}
+        enabled={!noProctor && !skipFaceMatch && proctorStatus.camOn && !proctoringDisabledForSet && !isSubmitting && (alertAllow('face_missing') || alertAllow('multiple_faces'))}
         notifyFaceMissing={alertAllow('face_missing')}
         notifyMultipleFaces={alertAllow('multiple_faces')}
       />
@@ -1386,7 +1393,7 @@ export default function ExamPage() {
       </Dialog>
 
       {/* Connection warning banner */}
-      {!proctorStatus.connected && !loading && !proctoringDisabledForSet && !onsite && (
+      {!proctorStatus.connected && !loading && !proctoringDisabledForSet && !noProctor && (
         <div className="flex items-center gap-2 px-6 py-2 bg-destructive/10 border-b text-[12px] text-destructive font-medium">
           <WifiOff className="h-4 w-4" />
           온라인 감독 기능이 정상 동작 중이지 않습니다. 우측 패널에서 재연결해 주세요.
@@ -1443,11 +1450,19 @@ export default function ExamPage() {
         </div>
         <div className="flex items-center gap-3">
           {/* Connection status icons */}
-          {!onsite && <div className="flex items-center gap-1.5">
+          {demo && (
+            <div className="flex items-center gap-1.5" title="체험에서는 카메라·화면공유를 켜지 않습니다">
+              <VideoOff className="h-3.5 w-3.5 text-muted-foreground" />
+              <MonitorOff className="h-3.5 w-3.5 text-muted-foreground" />
+            </div>
+          )}
+          {!noProctor && <div className="flex items-center gap-1.5">
             {proctorStatus.camOn ? <Video className="h-3.5 w-3.5 text-success" /> : <VideoOff className="h-3.5 w-3.5 text-destructive" />}
             {proctorStatus.screenOn ? <Monitor className="h-3.5 w-3.5 text-success" /> : <MonitorOff className="h-3.5 w-3.5 text-destructive" />}
           </div>}
-          {onsite
+          {demo
+            ? <span className="text-[11px] text-muted-foreground">체험 · 녹화 안 함</span>
+            : onsite
             ? <span className="text-[11px] text-muted-foreground" data-testid="onsite-badge">현장 시험</span>
             : <RecordingStatusBadge status={recStatus} onRetry={recRetry} />}
           {violationCount > 0 && <span className="text-[11px] text-destructive font-medium">부정행위 감지: {violationCount}회</span>}
@@ -1543,7 +1558,13 @@ export default function ExamPage() {
 
           {/* 감독 카메라 — 늘 마운트(웹캠·화면공유 스트림을 쥐고 있다). 작게 고정. */}
           <div className="shrink-0 border-t p-2.5">
-        {session?.exam_id && !onsite && (
+        {demo && (
+          <div className="flex aspect-video flex-col items-center justify-center gap-1 rounded-md border bg-muted/60 text-muted-foreground">
+            <VideoOff className="h-5 w-5" />
+            <span className="text-[10.5px]">감독 카메라 · 체험에서는 꺼짐</span>
+          </div>
+        )}
+        {session?.exam_id && !noProctor && (
           <DailyProctor
             examId={session.exam_id}
             userName={profileName || '응시자'}

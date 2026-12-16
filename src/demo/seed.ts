@@ -1,0 +1,186 @@
+// 공개 체험용 가짜 데이터 — 실존 기관·인물이 아니다. 화면이 실제처럼 채워지도록 한 조직의 한 회차를 만든다.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import type { Tables, RpcHandler, FnHandler } from './fakeSupabase';
+
+export const ORG_ID = 'demo-org';
+export const EXAM_ID = 'demo-exam';
+export const APPLICANT_SESSION = 'demo-session';
+export const APPLICANT_USER = { id: 'demo-applicant', email: 'applicant@demo.ai-hrd.com', name: '체험 응시자' };
+export const ADMIN_USER = { id: 'demo-admin', email: 'admin@demo.ai-hrd.com', name: '체험 관리자' };
+
+const now = Date.now();
+const iso = (offsetMin: number) => new Date(now + offsetMin * 60_000).toISOString();
+
+const TASK_CSV = [
+  'order_id,customer_id,category,amount,status,ship_days',
+  'O-0001,C-1042,생활가전,"₩289,000",완료,2',
+  'O-0002,C-0877,패션,"₩54,000",완료,4',
+  'O-0003,C-1042,식품,"₩23,500",,1',
+  'O-0004,C-0311,뷰티,"₩41,000",취소,',
+  'O-0005,C-0877,도서,"₩18,900",완료,3',
+].join('\n') + '\n… (체험용 일부 — 실제 과제는 320행)\n';
+
+export const OUTPUTS: Record<string, string> = {
+  'category_stats.csv': 'category,orders,revenue,avg_ship_days\n생활가전,64,18420000,2.1\n패션,71,9870000,3.4\n식품,58,6230000,1.6\n뷰티,46,5110000,2.8\n도서,32,1290000,2.3\n',
+  'summary.md': '# 2분기 주문 분석 요약 (체험 예시)\n\n- 대상: status = 완료 271건 (결측 4건 제외)\n- 매출 1위: 생활가전 18,420,000원\n- 가장 빠른 배송: 식품 평균 1.6일\n- 재구매 고객 비율: 34.7% (customer_id 기준 2회 이상)\n',
+};
+
+const QUESTIONS = [
+  {
+    id: 'dq1', type: 'multiple_choice', max_score: 10, category: 'ethics', difficulty: 'easy', tool_req: 'chat',
+    content: '생성형 AI에 업무 자료를 넣기 전에 **가장 먼저** 확인해야 할 것은 무엇입니까?',
+    options: ['응답 속도가 빠른 모델인지', '자료에 개인정보·기밀이 들어 있는지', '프롬프트 길이 제한', '결과물의 글꼴'],
+    correct_answer: '자료에 개인정보·기밀이 들어 있는지',
+  },
+  {
+    id: 'dq2', type: 'short_answer', max_score: 15, category: 'verification', difficulty: 'medium', tool_req: 'chat',
+    content: 'AI가 만든 통계 수치를 보고서에 쓰기 전에 사실 여부를 확인하는 방법을 **두 가지** 적으세요.',
+  },
+  {
+    id: 'dq3', type: 'essay', max_score: 25, category: 'prompting', difficulty: 'medium', tool_req: 'chat',
+    content: '신규 강좌의 강의계획서 초안을 AI로 만들 때 쓸 지시문(프롬프트)을 작성하세요.\n\n### 상황\n신규 강좌의 강의계획서 초안을 AI로 만들려고 합니다.\n\n### 과제\nAI에게 줄 **지시문(프롬프트)** 을 작성하세요. 역할·맥락·출력 형식·제약 조건이 드러나야 합니다.',
+  },
+  {
+    id: 'dq4', type: 'work_based', max_score: 50, category: 'analysis', difficulty: 'hard', tool_req: 'code_sandbox',
+    content: '주문 데이터를 AI 작업 공간에서 정제·집계해 결과 파일을 제출하세요.\n\n### 상황\n당신은 이커머스 회사의 데이터 담당자입니다. 첨부된 **2분기 주문 데이터(320행)** 는 통화기호·결측이 섞여 있어 그대로는 계산할 수 없습니다.\n\n### 과제\n오른쪽 **AI 작업 공간**에서 AI에게 데이터를 정제·집계시켜 아래 3가지를 산출하고, 결과물을 [제출] 칸에서 고르세요.\n\n1. `완료` 주문만 대상으로 카테고리별 매출 합계 · 평균 배송일\n2. 매출 1위 카테고리와 가장 빠른 배송 카테고리\n3. 재구매(2회 이상) 고객 비율 — 산출 기준을 리포트에 명시\n\n> 파이썬을 몰라도 됩니다. AI에게 **무엇을·왜** 시키는지가 평가 대상입니다.',
+  },
+];
+
+const COMPS = [
+  { id: 'dc1', name: '문제 정의', code: 'C1', sort_order: 1 },
+  { id: 'dc2', name: '프롬프트 설계', code: 'C2', sort_order: 2 },
+  { id: 'dc3', name: '데이터 분석', code: 'C3', sort_order: 3 },
+  { id: 'dc4', name: '결과 검증', code: 'C4', sort_order: 4 },
+  { id: 'dc5', name: '업무 적용', code: 'C5', sort_order: 5 },
+  { id: 'dc6', name: '윤리·보안', code: 'C6', sort_order: 6 },
+].map(c => ({ ...c, parent_id: null, framework_id: 'demo-fw' }));
+const LINKS = [
+  ['dq1', 'dc6'], ['dq2', 'dc4'], ['dq3', 'dc2'], ['dq3', 'dc1'], ['dq4', 'dc3'], ['dq4', 'dc4'], ['dq4', 'dc5'],
+].map(([question_id, competency_id]) => ({ question_id, competency_id, weight: 1 }));
+
+const NAMES = ['김서연', '이도윤', '박지후', '최하은', '정민준', '강서준', '조예린', '윤지아', '장하준', '임수아', '한도현', '오지민', '서유나', '신우진', '권나윤', '황시우', '안채원', '송태윤'];
+const DEPTS = ['경영학과', '컴퓨터공학과', '간호학과', '사회복지학과', '디자인학과', '교육학과'];
+
+function seedTables(mode: 'applicant' | 'admin'): Tables {
+  let seed = 11;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const t: Tables = {
+    organizations: [{ id: ORG_ID, name: '(체험) 한빛대학교', slug: 'demo', created_at: iso(-60 * 24 * 30) }],
+    plans: [{ id: 'plan-pro', code: 'pro', name: 'Pro', monthly_price: 319000, included_seats: 10 }],
+    subscriptions: [{ id: 'sub-1', org_id: ORG_ID, plan_id: 'plan-pro', status: 'active', current_period_end: iso(60 * 24 * 20) }],
+    exams: [{
+      id: EXAM_ID, org_id: ORG_ID, title: '2026 교원 채용 AI 활용 역량평가 (체험)', description: '교원 채용 지원자의 AI 활용 역량을 작업형 과제로 확인합니다.',
+      status: 'open', exam_date: iso(-30), duration_minutes: 60, pass_score: 70, is_test_mode: false, onsite_mode: false,
+      phased_enabled: false, use_absolute_end: false, proctoring: true, require_identity: false, skip_face_match: true,
+      custom_texts: {}, alert_event_types: ['tab_switch', 'face_missing', 'multiple_faces'], registration_mode: 'invite_only',
+      entry_start_minutes: 30, created_at: iso(-60 * 24 * 3),
+    }],
+    questions: QUESTIONS.map((q, i) => ({ ...q, org_id: ORG_ID, points: q.max_score, status: 'approved', tags: [], attachments: [], set_id: null, created_at: iso(-60 * 24 * 10 + i) })),
+    exam_questions: QUESTIONS.map((q, i) => ({ id: `eq${i}`, org_id: ORG_ID, exam_id: EXAM_ID, question_id: q.id, order_num: i + 1, points_override: null })),
+    competencies: COMPS,
+    question_competencies: LINKS,
+    question_fixtures: [{ question_id: 'dq4', path: 'orders_2026Q2.csv', mime_type: 'text/csv', content: TASK_CSV }],
+    profiles: [
+      { id: APPLICANT_USER.id, name: APPLICANT_USER.name },
+      { id: ADMIN_USER.id, name: ADMIN_USER.name },
+      ...NAMES.map((name, i) => ({ id: `du${i}`, name, organization: DEPTS[i % DEPTS.length] })),
+    ],
+    org_members: [
+      { id: 'm-admin', org_id: ORG_ID, user_id: ADMIN_USER.id, role: 'org_admin', status: 'active', display_name: ADMIN_USER.name, department: '교무처', position: '팀장' },
+      { id: 'm-app', org_id: ORG_ID, user_id: APPLICANT_USER.id, role: 'applicant', status: 'active', display_name: APPLICANT_USER.name },
+      ...NAMES.map((name, i) => ({ id: `m${i}`, org_id: ORG_ID, user_id: `du${i}`, role: 'applicant', status: 'active', display_name: name, department: DEPTS[i % DEPTS.length], position: '지원자' })),
+    ],
+    exam_sessions: [], answers: [], monitoring_events: [], exam_agent_sessions: [], exam_agent_artifacts: [],
+    exam_chat_messages: [], exam_announcements: [], recording_chunks: [], grading_jobs: [], exam_invitations: [], org_invitations: [],
+    grade_levels: [], certifications: [],
+  };
+
+  // 응시자 18명 — 채점 완료 13 · 채점 대기 2 · 응시 중 3
+  NAMES.forEach((_, i) => {
+    const id = `ds${i}`;
+    const inProgress = i >= 15;
+    const graded = i < 13;
+    const ratios = QUESTIONS.map(() => Math.min(1, Math.max(0.2, 0.5 + rnd() * 0.5 - (i % 4) * 0.05)));
+    const score = graded ? Math.round(QUESTIONS.reduce((a, q, k) => a + q.max_score * ratios[k], 0)) : null;
+    t.exam_sessions.push({
+      id, exam_id: EXAM_ID, org_id: ORG_ID, applicant_id: `du${i}`,
+      status: inProgress ? 'in_progress' : graded ? (score! >= 70 ? 'passed' : 'failed') : 'submitted',
+      score_total: score, start_time: iso(-55 + i), submit_time: inProgress ? null : iso(-10 + i - 18),
+      submit_reason: inProgress ? null : 'manual', is_flagged: i === 4, grade_level_id: null, created_at: iso(-60),
+    });
+    if (!inProgress) {
+      QUESTIONS.forEach((q, k) => t.answers.push({
+        id: `da${i}-${k}`, session_id: id, question_id: q.id, org_id: ORG_ID,
+        content: q.type === 'multiple_choice' ? (ratios[k] > 0.5 ? q.correct_answer : q.options![0]) : '(체험용 답안)',
+        score: graded ? Math.round(q.max_score * ratios[k]) : null,
+        feedback: graded && q.type === 'work_based' ? '정제 기준(통화기호·결측)을 명시하고 AI 결과를 표본 검산으로 확인했다. 재구매율 산출 기준 설명이 다소 부족하다.' : null,
+      }));
+    }
+    t.exam_agent_sessions.push({ id: `dag${i}`, session_id: id, question_id: 'dq4', org_id: ORG_ID, turn_count: 6 + (i % 9), prompt_tokens: 9000 + i * 700, completion_tokens: 4000 + i * 300, created_at: iso(-50) });
+    if (!inProgress) t.exam_agent_artifacts.push({ id: `dar${i}`, org_id: ORG_ID, agent_id: `dag${i}`, sandbox_path: '/home/user/work/category_stats.csv', submitted: true });
+  });
+  const events = ['tab_switch', 'face_missing', 'tab_switch', 'multiple_faces', 'tab_switch'];
+  events.forEach((e, i) => t.monitoring_events.push({ id: `dme${i}`, session_id: `ds${[4, 4, 9, 16, 2][i]}`, org_id: ORG_ID, event_type: e, detected_at: iso(-40 + i * 6), created_at: iso(-40 + i * 6), details: {}, question_number: [2, 2, 1, 3, 2][i] }));
+
+  if (mode === 'applicant') {
+    t.exam_sessions.push({ id: APPLICANT_SESSION, exam_id: EXAM_ID, org_id: ORG_ID, applicant_id: APPLICANT_USER.id, status: 'in_progress', start_time: iso(0), created_at: iso(0) });
+  }
+  return t;
+}
+
+const rpc: Record<string, RpcHandler> = {
+  get_server_time: () => new Date().toISOString(),
+  get_exam_questions_for_session: (_a, db) => db.exam_questions
+    .map(eq => ({ ...db.questions.find(q => q.id === eq.question_id), exam_id: eq.exam_id, order_num: eq.order_num, correct_answer: null })),
+  get_exam_question_tools: (_a, db) => db.questions.map(q => ({ question_id: q.id, tool_req: q.tool_req })),
+  get_question_fixtures: (_a, db) => db.question_fixtures,
+  get_my_exam_invitation: () => [],
+  get_user_emails: (_a, db) => db.profiles.map(p => ({ id: p.id, user_id: p.id, email: `${p.id}@demo.ai-hrd.com` })),
+  org_seat_balance: () => 32,
+  is_platform_admin: () => false,
+};
+
+/** AI 작업 공간(exam-agent) 흉내 — 대화만 실제 체험 엔드포인트(demo-chat, 3턴 제한)를 부른다 */
+function agentEmulator(realInvoke: (name: string, o: any) => Promise<any>): FnHandler {
+  const W = '/home/user/work';
+  const files = [{ path: `${W}/orders_2026Q2.csv`, name: 'orders_2026Q2.csv', bytes: 24576, isDir: false, task_material: true }];
+  const submitted = new Set<string>();
+  const history: { role: 'user' | 'assistant'; content: string }[] = [];
+  const enc = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+  const bodyOf = (path: string) => (path.endsWith('orders_2026Q2.csv') ? TASK_CSV : OUTPUTS[path.split('/').pop() ?? ''] ?? '');
+  return async (body) => {
+    switch (body.action) {
+      case 'start': return { agent_id: 'demo-agent', task_files: 1 };
+      case 'files': return { files };
+      case 'submitted': return { paths: [...submitted] };
+      case 'submit': if (files.find(f => f.path === body.path)?.task_material) throw new Error('과제 자료는 그대로 제출할 수 없습니다.'); submitted.add(body.path); return { ok: true };
+      case 'unsubmit': submitted.delete(body.path); return { ok: true };
+      case 'preview':
+      case 'download': return { ok: true, name: String(body.path).split('/').pop(), content_base64: enc(bodyOf(body.path)) };
+      case 'upload': throw new Error('체험 화면에서는 파일을 올릴 수 없습니다.');
+      case 'chat': {
+        history.push({ role: 'user', content: String(body.message ?? '') });
+        const { data, error } = await realInvoke('demo-chat', { body: { messages: history } });
+        const reply = (data as any)?.reply;
+        if (error || !reply) { history.pop(); throw new Error((data as any)?.error || '체험 대화는 3번까지입니다. 실제 응시에서는 제한 없이 대화합니다.'); }
+        history.push({ role: 'assistant', content: reply });
+        if (files.length === 1) Object.keys(OUTPUTS).forEach(n => files.push({ path: `${W}/${n}`, name: n, bytes: new TextEncoder().encode(OUTPUTS[n]).length, isDir: false } as any));
+        return { reply, files, turns_left: (data as any)?.turnsLeft };
+      }
+      default: throw new Error('체험 화면에서는 실행되지 않는 기능입니다.');
+    }
+  };
+}
+
+export function demoBackend(mode: 'applicant' | 'admin', realInvoke: (name: string, o: any) => Promise<any>) {
+  const user = mode === 'applicant' ? APPLICANT_USER : ADMIN_USER;
+  return {
+    tables: seedTables(mode),
+    user: { id: user.id, email: user.email },
+    rpc,
+    functions: {
+      'exam-agent': agentEmulator(realInvoke),
+      'ai-grade': () => { throw new Error('체험 화면에서는 AI 채점을 실행하지 않습니다. 채점 결과는 예시 데이터입니다.'); },
+    } as Record<string, FnHandler>,
+  };
+}

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -34,8 +35,6 @@ import ResetPasswordPage from "@/pages/ResetPasswordPage";
 import NotFound from "@/pages/NotFound";
 import OnboardingPage from "@/pages/OnboardingPage";
 import AcceptInvitePage from "@/pages/AcceptInvitePage";
-import DemoExamPage from "@/pages/DemoExamPage";
-import DemoAdminPage from "@/pages/DemoAdminPage";
 
 const queryClient = new QueryClient();
 
@@ -60,6 +59,39 @@ function HomeRedirect() {
   return <Navigate to={routes[role] || '/applicant'} replace />;
 }
 
+/** 로그인 뒤 제품 화면 전체. 공개 체험(src/demo/DemoApp)도 이 표를 그대로 써서 실제 화면과 같아진다. */
+export const productRoutes = (
+  <Route element={<DashboardLayout />}>
+    {/* 응시자 */}
+    <Route path="/applicant" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><ApplicantMyPage /></ProtectedRoute>} />
+    <Route path="/applicant/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><WaitingRoom /></ProtectedRoute>} />
+    <Route path="/applicant/exam/:sessionId" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><ExamPage /></ProtectedRoute>} />
+    <Route path="/applicant/submitted/:sessionId?" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><SubmittedPage /></ProtectedRoute>} />
+    <Route path="/applicant/results/:sessionId" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><ResultsPage /></ProtectedRoute>} />
+    {/* 감독관 */}
+    <Route path="/examiner/monitor" element={<ProtectedRoute allowedRoles={['examiner', 'org_admin', 'org_owner']}><MonitorDashboard /></ProtectedRoute>} />
+    <Route path="/examiner/events" element={<ProtectedRoute allowedRoles={['examiner', 'org_admin', 'org_owner']}><EventLogPage /></ProtectedRoute>} />
+    {/* 관리자 */}
+    <Route path="/admin" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><AdminHomePage /></ProtectedRoute>} />
+    <Route path="/admin/exams" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><ExamManagePage /></ProtectedRoute>} />
+    <Route path="/admin/questions" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><QuestionBankPage /></ProtectedRoute>} />
+    <Route path="/admin/grading" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><GradingPage /></ProtectedRoute>} />
+    <Route path="/admin/report/:sessionId" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><CandidateReportPage /></ProtectedRoute>} />
+    <Route path="/admin/certifications" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner', 'viewer']}><CertificationsPage /></ProtectedRoute>} />
+    <Route path="/admin/stats" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner', 'viewer']}><StatsPage /></ProtectedRoute>} />
+    <Route path="/admin/members" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><OrgMembersPage /></ProtectedRoute>} />
+    <Route path="/admin/billing" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><BillingPage /></ProtectedRoute>} />
+    <Route path="/admin/settings" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><SettingsPage /></ProtectedRoute>} />
+    <Route path="/admin/recordings" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><RecordingReviewPage /></ProtectedRoute>} />
+    <Route path="/admin/face-compare-test" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><FaceCompareTestPage /></ProtectedRoute>} />
+  </Route>
+);
+
+function ReloadPage() {
+  useEffect(() => { window.location.replace(window.location.href); }, []);
+  return null;
+}
+
 /** Routes always render; per-route guards handle loading state to avoid a
  *  top-level blank screen that the preview iframe mistakes for a blank page
  *  and reloads, causing login/dashboard flicker. */
@@ -72,33 +104,10 @@ function AuthGate() {
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route path="/platform" element={<PlatformRoute><PlatformDashboard /></PlatformRoute>} />
       <Route path="/invite/accept" element={<AcceptInvitePage />} />
-      <Route path="/demo" element={<DemoExamPage />} />
-      <Route path="/demo/admin" element={<DemoAdminPage />} />
+      {/* 공개 체험은 별도 앱(src/demo/DemoApp)이 띄운다 — 앱 안에서 이동해 왔으면 새로 불러온다 */}
+      <Route path="/demo/*" element={<ReloadPage />} />
       <Route path="/" element={<HomeRedirect />} />
-      <Route element={<DashboardLayout />}>
-        {/* 응시자 */}
-        <Route path="/applicant" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><ApplicantMyPage /></ProtectedRoute>} />
-        <Route path="/applicant/waiting-room/:sessionId" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><WaitingRoom /></ProtectedRoute>} />
-        <Route path="/applicant/exam/:sessionId" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><ExamPage /></ProtectedRoute>} />
-        <Route path="/applicant/submitted/:sessionId?" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><SubmittedPage /></ProtectedRoute>} />
-        <Route path="/applicant/results/:sessionId" element={<ProtectedRoute allowedRoles={['applicant', 'org_admin', 'org_owner']}><ResultsPage /></ProtectedRoute>} />
-        {/* 감독관 */}
-        <Route path="/examiner/monitor" element={<ProtectedRoute allowedRoles={['examiner', 'org_admin', 'org_owner']}><MonitorDashboard /></ProtectedRoute>} />
-        <Route path="/examiner/events" element={<ProtectedRoute allowedRoles={['examiner', 'org_admin', 'org_owner']}><EventLogPage /></ProtectedRoute>} />
-        {/* 관리자 */}
-        <Route path="/admin" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><AdminHomePage /></ProtectedRoute>} />
-        <Route path="/admin/exams" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><ExamManagePage /></ProtectedRoute>} />
-        <Route path="/admin/questions" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><QuestionBankPage /></ProtectedRoute>} />
-        <Route path="/admin/grading" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><GradingPage /></ProtectedRoute>} />
-        <Route path="/admin/report/:sessionId" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><CandidateReportPage /></ProtectedRoute>} />
-        <Route path="/admin/certifications" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner', 'viewer']}><CertificationsPage /></ProtectedRoute>} />
-        <Route path="/admin/stats" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner', 'viewer']}><StatsPage /></ProtectedRoute>} />
-        <Route path="/admin/members" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><OrgMembersPage /></ProtectedRoute>} />
-        <Route path="/admin/billing" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><BillingPage /></ProtectedRoute>} />
-        <Route path="/admin/settings" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><SettingsPage /></ProtectedRoute>} />
-        <Route path="/admin/recordings" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><RecordingReviewPage /></ProtectedRoute>} />
-        <Route path="/admin/face-compare-test" element={<ProtectedRoute allowedRoles={['org_admin', 'org_owner']}><FaceCompareTestPage /></ProtectedRoute>} />
-      </Route>
+      {productRoutes}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
