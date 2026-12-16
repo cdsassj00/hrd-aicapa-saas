@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-// @ts-expect-error — 순수 JS 모듈(워커). 타입 선언 없이 그대로 불러 시험한다.
 import { route, robotsFor } from '../../worker/router.js';
 
 describe('워커 주소 처리', () => {
