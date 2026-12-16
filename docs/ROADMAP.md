@@ -79,3 +79,10 @@
 - 결제 정책 결정: Pro 초과 인원 청구 방식, 부분 환불·사용된 응시권 환불 규칙
 - SEB 실기기(Windows/Mac) 확인
 - 파일럿 고객 2~3곳 섭외, 문제 품질 현장 검토
+
+## 검색 노출(SEO) — 2026-12
+- 대표 도메인 루트(ai-hrd.com/)에서 소개 페이지 본문을 바로 내준다. 예전엔 빈 앱 화면 → 자바스크립트로 /landing 이동이라, 자바스크립트를 실행하지 않는 검색로봇(네이버 등)은 내용 없는 화면만 봤다. 처리: `worker/router.js`(순수 함수·테스트) + `worker/index.js`, wrangler `run_worker_first` 로 `/`·`/landing`·`/robots.txt` 만 워커가 받는다
+- `/landing`·`/landing.html`·`www` → `https://ai-hrd.com/` 301, 미리보기(*.workers.dev)는 robots 전부 차단 + `X-Robots-Tag: noindex`
+- robots.txt 는 도메인별 생성(앱 도메인은 로그인 뒤 화면 차단, /demo 허용), sitemap.xml 추가
+- 소개 페이지: 검색어 중심 title·description·keywords, canonical, JSON-LD(Organization·WebSite·Service), h1 하나로 정리
+- 남은 일(운영자): 네이버 서치어드바이저·구글 서치콘솔에 사이트 등록 → 소유 확인 값을 landing.html 주석 자리에 넣기 → sitemap.xml 제출
