@@ -20,3 +20,11 @@ psql "$DB_URL" \
   --tuples-only \
   -v ON_ERROR_STOP=1 \
   -f "$ROOT/supabase/tests/rbac_smoke.sql"
+
+echo "▶ 결제 생애주기 테스트(재결제·해지·포함 인원·환불): ${DB_URL%%\?*}"
+psql "$DB_URL" \
+  --no-psqlrc \
+  --quiet \
+  --tuples-only \
+  -v ON_ERROR_STOP=1 \
+  -f "$ROOT/supabase/tests/billing_lifecycle.sql"

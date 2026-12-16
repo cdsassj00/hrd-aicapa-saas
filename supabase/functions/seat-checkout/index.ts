@@ -2,11 +2,14 @@
 //   action=create  : 조직 관리자가 수량을 고르면 서버가 금액을 정하고 주문(READY)을 남긴다.
 //   action=confirm : 결제창 successUrl 로 돌아온 paymentKey·orderId·amount 를 받아
 //                    주문 금액과 대조한 뒤 토스 승인 → 주문 DONE → 장부에 +수량.
+//   action=status  : 판매가 열려 있는지(화면이 결제 버튼을 켤지)만 알려 준다.
+// 판매 스위치(seatSalesGate): SEAT_SALES_ENABLED=true + 일반결제 MID 전용 키가 있어야 열린다.
+// 빌링 MID 키로 대신 결제하지 않는다 — 빌링 계약은 단건결제 승인 범위로 확인되지 않았다.
 // 금액은 언제나 서버의 주문 행이 기준이다. 브라우저가 보낸 amount 는 대조용일 뿐.
 // 로직(금액·주문번호·승인 호출)은 _shared/tossBilling.ts, 이 파일은 HTTP 껍데기.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
 import {
-  TossApiError, confirmPayment, makeSeatOrderId, seatAmount, seatOrderName, SEAT_PRODUCT,
+  TossApiError, confirmPayment, makeSeatOrderId, seatAmount, seatOrderName, seatSalesGate, SEAT_PRODUCT,
 } from "../_shared/tossBilling.ts";
 
 const corsHeaders = {
@@ -25,14 +28,20 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
-  // 일반결제 MID 의 키. 정기결제(빌링) MID 키와 다를 수 있어 이름을 나눴다.
-  const secretKey = Deno.env.get("TOSS_PAYMENT_SECRET_KEY") ?? Deno.env.get("TOSS_SECRET_KEY");
-  if (!secretKey) return json({ error: "결제 설정이 아직 완료되지 않았습니다." }, 503);
-
   try {
     const auth = req.headers.get("Authorization");
     if (!auth) return json({ error: "unauthorized" }, 401);
     const b = await req.json().catch(() => ({}));
+
+    const gate = seatSalesGate((k) => Deno.env.get(k));
+    if (b.action === "status") {
+      return json({ enabled: gate.enabled, reason: gate.enabled ? null : gate.reason });
+    }
+    if (!gate.enabled) {
+      console.warn("[seat-checkout] sales closed:", gate.reason);
+      return json({ error: "응시권 결제는 현재 준비 중입니다. 기업 계약으로 문의해 주세요.", code: "SEAT_SALES_CLOSED" }, 503);
+    }
+    const secretKey = gate.secretKey;
 
     const userClient = createClient(
       Deno.env.get("SUPABASE_URL")!,

@@ -13,6 +13,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { openBillingAuth, TOSS_CLIENT_KEY } from '@/lib/tossSdk';
 import { CreditCard, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import SeatPurchaseCard from '@/components/billing/SeatPurchaseCard';
+import { eventLabel, paymentLabel, subscriptionState, type SubscriptionView } from '@/lib/billingStatus';
 
 // 판매 단위 — supabase/functions/_shared/tossBilling.ts 의 PRO_PLAN, 랜딩 #pricing,
 // refund.html 과 같은 값이어야 한다(카드사 심사가 페이지 금액과 결제 금액을 대조).
@@ -57,10 +58,34 @@ export default function BillingPage() {
     queryFn: async () => {
       const { data } = await db
         .from('subscriptions')
-        .select('status, current_period_end')
+        .select('status, current_period_end, cancel_at_period_end, ended_at')
         .eq('org_id', activeOrgId!)
         .maybeSingle();
-      return data as { status: string; current_period_end: string | null } | null;
+      return data as SubscriptionView | null;
+    },
+  });
+
+  // 이번 주기 Pro 응시 집계(0048 org_subscription_usage). 초과분은 기록만 — 자동 결제되지 않는다.
+  const { data: usage } = useQuery({
+    queryKey: ['subscription-usage', activeOrgId],
+    enabled: !!activeOrgId,
+    queryFn: async () => {
+      const { data } = await db.rpc('org_subscription_usage', { _org_id: activeOrgId });
+      return data as { included: number | null; used: number; overage: number; period_end: string } | null;
+    },
+  });
+
+  const { data: events = [] } = useQuery({
+    queryKey: ['subscription-events', activeOrgId],
+    enabled: !!activeOrgId,
+    queryFn: async () => {
+      const { data } = await db
+        .from('subscription_events')
+        .select('id, kind, created_at, detail')
+        .eq('org_id', activeOrgId!)
+        .order('created_at', { ascending: false })
+        .limit(10);
+      return (data ?? []) as Array<{ id: string; kind: string; created_at: string; detail: Record<string, unknown> }>;
     },
   });
 
@@ -70,11 +95,11 @@ export default function BillingPage() {
     queryFn: async () => {
       const { data } = await db
         .from('billing_payments')
-        .select('id, order_name, amount, status, card_number, approved_at, created_at, failure_message')
+        .select('id, order_name, amount, status, card_number, approved_at, created_at, failure_message, canceled_amount')
         .eq('org_id', activeOrgId!)
         .order('created_at', { ascending: false })
         .limit(12);
-      return (data ?? []) as Array<{ id: string; order_name: string; amount: number; status: string; card_number: string | null; approved_at: string | null; created_at: string; failure_message: string | null }>;
+      return (data ?? []) as Array<{ id: string; order_name: string; amount: number; status: string; card_number: string | null; approved_at: string | null; created_at: string; failure_message: string | null; canceled_amount: number | null }>;
     },
   });
 
@@ -148,7 +173,32 @@ export default function BillingPage() {
     }
   };
 
-  const active = sub?.status === 'active' && sub.current_period_end && new Date(sub.current_period_end) > new Date();
+  const state = subscriptionState(sub);
+  const active = state.kind === 'active' || state.kind === 'cancel_scheduled';
+  const untilText = active ? state.until.toLocaleDateString('ko-KR') : '';
+
+  // 해지 예약/취소 — 서버 함수가 조직 관리자 여부·결제 진행 여부를 다시 확인한다.
+  const setCancel = async (cancel: boolean) => {
+    if (!activeOrgId) return;
+    if (cancel && !window.confirm(`${untilText}까지는 그대로 이용하고, 이후에는 결제되지 않습니다. 해지를 예약할까요?`)) return;
+    if (!cancel && state.kind === 'past_due' && !window.confirm('결제 실패 상태의 구독을 지금 해지합니다. 더 이상 결제를 시도하지 않습니다. 계속할까요?')) return;
+    setBusy(true);
+    setResult(null);
+    const { error } = await db.rpc('billing_set_cancel_at_period_end', { _org_id: activeOrgId, _cancel: cancel || state.kind === 'past_due' });
+    setBusy(false);
+    if (error) {
+      setResult({ kind: 'error', text: error.message });
+      return;
+    }
+    setResult({
+      kind: 'success',
+      text: cancel ? `해지가 예약되었습니다. ${untilText}까지 이용할 수 있고, 이후에는 결제되지 않습니다.`
+        : state.kind === 'past_due' ? '구독을 해지했습니다. 더 이상 결제를 시도하지 않습니다.'
+        : '해지 예약을 취소했습니다. 다음 결제일에 자동 갱신됩니다.',
+    });
+    qc.invalidateQueries({ queryKey: ['subscription', activeOrgId] });
+    qc.invalidateQueries({ queryKey: ['subscription-events', activeOrgId] });
+  };
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -157,7 +207,7 @@ export default function BillingPage() {
       {result && (
         <Alert variant={result.kind === 'error' ? 'destructive' : 'default'}>
           {result.kind === 'error' ? <AlertCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-          <AlertTitle>{result.kind === 'error' ? '결제 실패' : '결제 완료'}</AlertTitle>
+          <AlertTitle>{result.kind === 'error' ? '처리 실패' : '처리 완료'}</AlertTitle>
           <AlertDescription>{result.text}</AlertDescription>
         </Alert>
       )}
@@ -168,7 +218,10 @@ export default function BillingPage() {
         <CardHeader>
           <div className="flex items-center justify-between gap-2">
             <CardTitle>{PRO.name}</CardTitle>
-            {active ? <Badge>이용 중</Badge> : <Badge variant="outline">미구독</Badge>}
+            {state.kind === 'active' && <Badge>이용 중</Badge>}
+            {state.kind === 'cancel_scheduled' && <Badge variant="secondary">해지 예약됨</Badge>}
+            {state.kind === 'past_due' && <Badge variant="destructive">결제 실패 · 재시도 중</Badge>}
+            {(state.kind === 'none' || state.kind === 'ended') && <Badge variant="outline">미구독</Badge>}
           </div>
           <CardDescription>
             1개월 단위 정기결제(자동 갱신) · 제공기간: 결제일로부터 1개월 · 다음 결제일 전 언제든 해지
@@ -182,8 +235,30 @@ export default function BillingPage() {
           <ul className="text-sm space-y-1 list-disc pl-5">
             {PRO.includes.map((t) => <li key={t}>{t}</li>)}
           </ul>
-          {active && (
-            <p className="text-sm">현재 이용기간: <b>{new Date(sub!.current_period_end!).toLocaleDateString('ko-KR')}</b>까지 · 다음 결제일에 자동 갱신됩니다.</p>
+          {state.kind === 'active' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p>현재 이용기간: <b>{untilText}</b>까지 · 다음 결제일에 자동 갱신됩니다.</p>
+              <Button variant="outline" size="sm" onClick={() => setCancel(true)} disabled={busy}>해지 예약</Button>
+            </div>
+          )}
+          {state.kind === 'cancel_scheduled' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p><b>{untilText}</b>까지 이용할 수 있으며, 이후에는 결제되지 않습니다.</p>
+              <Button variant="outline" size="sm" onClick={() => setCancel(false)} disabled={busy}>해지 예약 취소</Button>
+            </div>
+          )}
+          {state.kind === 'past_due' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <p>자동 결제에 실패해 다시 시도하고 있습니다(최대 3회). 카드를 바꾸려면 아래에서 새로 등록해 주세요.</p>
+              <Button variant="outline" size="sm" onClick={() => setCancel(false)} disabled={busy}>지금 해지</Button>
+            </div>
+          )}
+          {active && usage && (
+            <p className="text-sm text-muted-foreground">
+              이번 이용기간 응시 <b className="text-foreground">{usage.used}</b>명
+              {usage.included != null && <> / 포함 {usage.included}명</>}
+              {usage.overage > 0 && <> · 초과 <b className="text-foreground">{usage.overage}</b>명 (자동 결제되지 않으며 별도 안내드립니다)</>}
+            </p>
           )}
 
           <label className="flex items-start gap-2 text-sm cursor-pointer">
@@ -197,7 +272,7 @@ export default function BillingPage() {
 
           <Button onClick={start} disabled={!agreed || busy || !TOSS_CLIENT_KEY} className="w-full sm:w-auto">
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CreditCard className="h-4 w-4 mr-2" />}
-            {active ? '결제 카드 변경' : `카드 등록하고 ${won(PRO.total)} 결제하기`}
+            {active ? '결제 카드 변경' : state.kind === 'past_due' ? `새 카드로 ${won(PRO.total)} 결제하기` : `카드 등록하고 ${won(PRO.total)} 결제하기`}
           </Button>
           {!TOSS_CLIENT_KEY && (
             <p className="text-xs text-muted-foreground">결제 설정이 아직 완료되지 않았습니다. 관리자에게 문의해 주세요.</p>
@@ -221,9 +296,9 @@ export default function BillingPage() {
                   <tr key={p.id} className="border-t">
                     <td className="py-1">{new Date(p.approved_at ?? p.created_at).toLocaleString('ko-KR')}</td>
                     <td>{p.order_name}</td>
-                    <td>{won(p.amount)}</td>
+                    <td>{won(p.amount)}{p.canceled_amount ? <span className="text-muted-foreground"> (환불 {won(p.canceled_amount)})</span> : null}</td>
                     <td>{p.card_number ?? '-'}</td>
-                    <td title={p.failure_message ?? ''}>{p.status === 'DONE' ? '완료' : p.status === 'FAILED' ? '실패' : p.status}</td>
+                    <td title={p.failure_message ?? ''}>{paymentLabel(p.status)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -231,6 +306,22 @@ export default function BillingPage() {
           )}
         </CardContent>
       </Card>
+
+      {events.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">구독 이력</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="text-sm space-y-1">
+              {events.map((e) => (
+                <li key={e.id} className="flex justify-between gap-2 border-t py-1 first:border-t-0">
+                  <span>{eventLabel(e.kind)}</span>
+                  <span className="text-muted-foreground">{new Date(e.created_at).toLocaleString('ko-KR')}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
