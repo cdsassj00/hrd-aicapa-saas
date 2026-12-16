@@ -357,7 +357,7 @@ export default function ApplicantMyPage() {
             </p>
             {isPlatformAdmin && (
               <p className="text-[11px] text-amber-600 flex items-center gap-1">
-                <Info className="h-3.5 w-3.5" /> 슈퍼관리자: 중복 신청이 허용됩니다
+                <Info className="h-3.5 w-3.5" /> 플랫폼 운영자: 테스트 회차는 조직 가입 없이 여러 번 응시할 수 있습니다. 실제 회차는 '운영자로 참여' 후 신청하세요
               </p>
             )}
             {(getExamRegMode(selectedExamId) === 'hybrid') && (
