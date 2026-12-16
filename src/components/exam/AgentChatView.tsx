@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowUp, Bot, ChevronDown, Eye, FolderOpen, Loader2, Paperclip } from 'lucide-react';
+import { AlertTriangle, ArrowUp, Bot, ChevronDown, Download, Eye, FolderOpen, Loader2, Paperclip } from 'lucide-react';
 import { previewKind } from '../../../supabase/functions/_shared/artifactPreview';
 
 export type ChatMsg = { role: 'user' | 'assistant'; text: string };
@@ -27,6 +27,9 @@ interface Props {
   files: WorkFile[];
   previewing?: string | null;
   onPreview?: (path: string) => void;
+  /** 작업 폴더 파일을 응시자 PC 로 내려받기 */
+  onDownload?: (path: string) => void;
+  downloading?: string | null;
   input: string;
   onInputChange: (v: string) => void;
   onSend: () => void;
@@ -38,7 +41,7 @@ interface Props {
 }
 
 const avatar = (size: 'sm' | 'md') => (
-  <div className={`flex shrink-0 items-center justify-center bg-gradient-to-br from-indigo-500 to-violet-500 ${size === 'md' ? 'h-8 w-8 rounded-xl shadow-sm' : 'mt-0.5 h-7 w-7 rounded-lg'}`}>
+  <div className={`flex shrink-0 items-center justify-center ${size === 'md' ? 'h-8 w-8 rounded-xl bg-white/15 ring-1 ring-white/30' : 'mt-0.5 h-7 w-7 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-500'}`}>
     <Bot className={size === 'md' ? 'h-4 w-4 text-white' : 'h-3.5 w-3.5 text-white'} />
   </div>
 );
@@ -53,21 +56,30 @@ export default function AgentChatView(p: Props) {
   }, [p.msgs, p.busy]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-card text-foreground">
-      <header className="flex shrink-0 items-center gap-2.5 border-b px-4 py-3">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden border-l-2 border-indigo-500/60 bg-indigo-50 text-foreground">
+      {/* 시험 화면(흰 바탕)과 한눈에 구분되도록 AI 작업 공간은 남색 머리띠 + 옅은 남색 바탕 */}
+      <header className="flex shrink-0 items-center gap-2.5 bg-gradient-to-r from-indigo-700 to-violet-700 px-4 py-3 text-white">
         {avatar('md')}
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-semibold">{p.title ?? 'AI 작업 공간'}</div>
-          <div className="truncate text-[11.5px] text-muted-foreground">{p.status}</div>
+          <div className="truncate text-[11.5px] text-indigo-100">{p.status}</div>
         </div>
         {p.connected && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/15">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> 연결됨
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white ring-1 ring-white/30">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> 연결됨
           </span>
         )}
       </header>
 
-      <div ref={logRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-4 py-5">
+      {/* 외부 AI 사용 경고 — 항상 채팅 위에 보인다 */}
+      <div role="note" className="flex shrink-0 items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] leading-snug text-amber-900">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <p>
+          <b>외부 AI(ChatGPT 등)를 쓰면 시험 기록이 남지 않아 불이익을 받습니다.</b> 결과물만이 아니라 이 창에서 AI와 나눈 대화·실행 과정이 모두 기록되어 채점에 반영됩니다.
+        </p>
+      </div>
+
+      <div ref={logRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
         {p.intro}
 
         {p.msgs.map((m, i) => (
@@ -115,7 +127,7 @@ export default function AgentChatView(p: Props) {
       </div>
 
       {fileList.length > 0 && (
-        <div className="shrink-0 border-t bg-card">
+        <div className="shrink-0 border-t border-indigo-100 bg-white/80">
           <button
             type="button"
             onClick={() => setFilesOpen((v) => !v)}
@@ -149,6 +161,18 @@ export default function AgentChatView(p: Props) {
                       보기
                     </button>
                   )}
+                  {p.onDownload && (
+                    <button
+                      type="button"
+                      onClick={() => p.onDownload!(f.path)}
+                      disabled={p.downloading === f.path}
+                      aria-label={`${f.name} 내려받기`}
+                      className="flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium hover:bg-muted disabled:opacity-50"
+                    >
+                      {p.downloading === f.path ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                      받기
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -156,7 +180,7 @@ export default function AgentChatView(p: Props) {
         </div>
       )}
 
-      <div className="shrink-0 border-t bg-card p-3">
+      <div className="shrink-0 border-t border-indigo-100 bg-white/80 p-3">
         <div className="rounded-2xl border bg-background shadow-sm focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15">
           <Textarea
             value={p.input}

@@ -124,7 +124,7 @@ describe('미리보기 화면', () => {
   });
 });
 
-// ── 응시 화면: 생성 파일 "보기" → exam-agent preview → 미리보기 창(내려받기 없음) ──
+// ── 응시 화면: 작업 폴더 "보기" → exam-agent preview → 미리보기 창 / "받기" → exam-agent download ──
 const invoke = vi.fn();
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke: (...a: unknown[]) => invoke(...a) } } }));
 const toastApi = { toast: vi.fn() };
@@ -133,7 +133,7 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => toastApi }));
 import ExamAgentPanel from '@/components/exam/ExamAgentPanel';
 
 describe('응시 화면 미리보기', () => {
-  it('생성 파일 보기 → preview 액션 → 창에 표시, 시험 중 내려받기 없음', async () => {
+  it('작업 폴더 보기 → preview 액션 → 창에 표시(창에서 내려받기 가능)', async () => {
     invoke.mockImplementation(async (_fn: string, opts: { body: { action: string } }) => {
       const a = opts.body.action;
       if (a === 'start') return { data: { agent_id: 'ag1', files: [{ path: '/home/user/work/chart.png', name: 'chart.png', bytes: 3, isDir: false }, { path: '/home/user/work/book.xlsx', name: 'book.xlsx', bytes: 3, isDir: false }] }, error: null };
@@ -151,6 +151,27 @@ describe('응시 화면 미리보기', () => {
       body: expect.objectContaining({ action: 'preview', path: '/home/user/work/chart.png', session_id: 's1', question_id: 'q1' }),
     })));
     expect(await screen.findByRole('img', { name: 'chart.png' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /내려받기/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '내려받기' })).toBeInTheDocument();
+  });
+
+  it('작업 폴더 받기 → download 액션(형식 제한 없음, xlsx 도) → 파일 저장', async () => {
+    invoke.mockReset();
+    const files = [{ path: '/home/user/work/book.xlsx', name: 'book.xlsx', bytes: 3, isDir: false }];
+    invoke.mockImplementation(async (_fn: string, opts: { body: { action: string } }) => {
+      const a = opts.body.action;
+      if (a === 'start') return { data: { agent_id: 'ag1', files }, error: null };
+      if (a === 'files') return { data: { files }, error: null };
+      if (a === 'download') return { data: { ok: true, name: 'book.xlsx', content_base64: btoa('xls') }, error: null };
+      return { data: {}, error: null };
+    });
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<ExamAgentPanel sessionId="s1" questionId="q1" />);
+    fireEvent.click(await screen.findByRole('button', { name: /작업 공간 열기|시작/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'book.xlsx 내려받기' }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('exam-agent', expect.objectContaining({
+      body: expect.objectContaining({ action: 'download', path: '/home/user/work/book.xlsx', session_id: 's1', question_id: 'q1' }),
+    })));
+    await waitFor(() => expect(clicked).toHaveBeenCalled());
+    clicked.mockRestore();
   });
 });

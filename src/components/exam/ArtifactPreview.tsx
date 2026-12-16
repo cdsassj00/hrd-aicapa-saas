@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Download } from 'lucide-react';
+import { Copy, Download } from 'lucide-react';
 import { previewKind, mimeOf, type PreviewKind } from '../../../supabase/functions/_shared/artifactPreview';
 
 export interface PreviewSource {
@@ -68,6 +68,12 @@ export function ArtifactPreviewBody({ source }: { source: PreviewSource }) {
   return <p className="text-sm text-muted-foreground">이 형식은 미리보기를 지원하지 않습니다. 내려받아 확인해 주세요.</p>;
 }
 
+/** 글자로 된 파일(CSV·MD·코드·HTML)인지 — 내용 복사 버튼을 보여 줄지 정한다 */
+function isTextLike(name: string): boolean {
+  const k = previewKind(name);
+  return k === 'text' || k === 'html';
+}
+
 export function downloadBytes(source: PreviewSource) {
   const url = URL.createObjectURL(new Blob([source.bytes], { type: mimeOf(source.name) }));
   const a = document.createElement('a');
@@ -80,6 +86,16 @@ export function downloadBytes(source: PreviewSource) {
 export function ArtifactPreviewDialog({
   source, onClose, allowDownload = true,
 }: { source: PreviewSource | null; onClose: () => void; allowDownload?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setCopied(false), [source]);
+  const copyText = async (s: PreviewSource) => {
+    try {
+      await navigator.clipboard.writeText(new TextDecoder().decode(s.bytes));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
   return (
     <Dialog open={!!source} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-4xl">
@@ -88,11 +104,18 @@ export function ArtifactPreviewDialog({
           <DialogDescription>{source ? `${source.bytes.byteLength.toLocaleString('ko-KR')} bytes` : ''}</DialogDescription>
         </DialogHeader>
         {source && <ArtifactPreviewBody source={source} />}
-        {source && allowDownload && (
-          <div className="flex justify-end">
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => downloadBytes(source)}>
-              <Download className="h-3.5 w-3.5" />내려받기
-            </Button>
+        {source && (allowDownload || isTextLike(source.name)) && (
+          <div className="flex justify-end gap-2">
+            {isTextLike(source.name) && (
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => void copyText(source)}>
+                <Copy className="h-3.5 w-3.5" />{copied ? '복사됨' : '내용 복사'}
+              </Button>
+            )}
+            {allowDownload && (
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => downloadBytes(source)}>
+                <Download className="h-3.5 w-3.5" />내려받기
+              </Button>
+            )}
           </div>
         )}
       </DialogContent>

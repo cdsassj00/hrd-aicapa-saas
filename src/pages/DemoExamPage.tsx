@@ -12,7 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import AgentChatView, { type ChatMsg, type WorkFile } from '@/components/exam/AgentChatView';
 import SubmitPickerView from '@/components/exam/SubmitPickerView';
-import { ArtifactPreviewDialog, usePreview } from '@/components/exam/ArtifactPreview';
+import { ArtifactPreviewDialog, downloadBytes, usePreview } from '@/components/exam/ArtifactPreview';
 
 /**
  * 공개 응시자 화면 미리보기 (/demo)
@@ -122,11 +122,12 @@ export default function DemoExamPage() {
     }
   };
 
-  const openPreview = (path: string) => {
+  const sourceOf = (path: string) => {
     const out = OUTPUTS.find((o) => o.file.path === path);
     const body = out ? out.body : 'order_id,customer_id,category,amount,status,ship_days\nO-0001,C-1042,생활가전,"₩289,000",완료,2\nO-0002,C-0877,패션,"₩54,000",완료,4\nO-0003,C-1042,식품,"₩23,500",,1\n… (체험 — 320행 중 일부)\n';
-    preview.open({ name: path.split('/').pop() || path, bytes: new TextEncoder().encode(body) });
+    return { name: path.split('/').pop() || path, bytes: new TextEncoder().encode(body) };
   };
+  const openPreview = (path: string) => preview.open(sourceOf(path));
 
   // 진행 단계 — 실제 응시의 "문항 목록 + 작성 체크" 자리. 체험에선 과업 단계로 보여준다.
   const progress = [
@@ -150,6 +151,7 @@ export default function DemoExamPage() {
       errorText={chatErr || (turnsLeft === 0 ? '체험 대화 3턴을 모두 썼습니다. 실제 응시에서는 제한 없이 대화합니다.' : undefined)}
       files={files}
       onPreview={openPreview}
+      onDownload={(path) => downloadBytes(sourceOf(path))}
       input={input}
       onInputChange={setInput}
       onSend={() => void sendMsg()}
@@ -161,7 +163,7 @@ export default function DemoExamPage() {
 
   return (
     <div className="flex h-screen flex-col bg-slate-50 text-foreground">
-      <ArtifactPreviewDialog source={preview.source} onClose={preview.close} allowDownload={false} />
+      <ArtifactPreviewDialog source={preview.source} onClose={preview.close} allowDownload />
       {/* 상단 바 */}
       <header className="z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-white px-4">
         <Badge variant="secondary" className="gap-1 text-[11px]">

@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Bot, Loader2, Play, RefreshCw } from 'lucide-react';
 import AgentChatView, { type ChatMsg, type WorkFile } from './AgentChatView';
-import { ArtifactPreviewDialog, base64ToBytes, usePreview } from './ArtifactPreview';
+import { ArtifactPreviewDialog, base64ToBytes, downloadBytes, usePreview } from './ArtifactPreview';
 import { taskFilesNotice } from '../../../supabase/functions/_shared/taskFiles';
 
 type Msg = ChatMsg;
@@ -161,6 +161,24 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
     [call, toast],
   );
 
+  // 작업 폴더 파일을 응시자 PC 로 — 내려받기는 과정 기록에 남지 않는다(보기와 같음).
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const downloadFile = useCallback(
+    async (path: string) => {
+      setDownloading(path);
+      try {
+        const data = await call({ action: 'download', path });
+        if (!data.ok) throw new Error(String(data.error || '내려받지 못했습니다.'));
+        downloadBytes({ name: String(data.name), bytes: base64ToBytes(String(data.content_base64)) });
+      } catch (e) {
+        toast({ title: '내려받기 실패', description: e instanceof Error ? e.message : '다시 시도해 주세요.', variant: 'destructive' });
+      } finally {
+        setDownloading(null);
+      }
+    },
+    [call, toast],
+  );
+
   // 응시자 PC 파일을 작업 폴더로. 과제 자료를 직접 들고 오는 문항이 있다.
   const uploadFile = useCallback(
     async (file: File) => {
@@ -229,7 +247,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
   return (
     <>
       {/* 응시 중에는 내려받기를 막는다 — 시험 자료 유출 방지. 보기만. */}
-      <ArtifactPreviewDialog source={preview.source} onClose={preview.close} allowDownload={false} />
+      <ArtifactPreviewDialog source={preview.source} onClose={preview.close} allowDownload />
       <input
         ref={fileRef}
         type="file"
@@ -254,6 +272,8 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         showSuggestions={!!agentId && !hasUserMsg}
         files={files}
         previewing={previewing}
+        onDownload={(path) => void downloadFile(path)}
+        downloading={downloading}
         onPreview={(path) => void openPreview(path)}
         input={input}
         onInputChange={setInput}

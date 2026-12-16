@@ -27,6 +27,8 @@ import {
   isUnmodifiedTaskFile, markTaskFiles, readTaskFiles, type TaskFile,
 } from "../_shared/taskFiles.ts";
 import { bytesToBase64, mimeOf, previewAllowed } from "../_shared/artifactPreview.ts";
+
+const DOWNLOAD_MAX_BYTES = 10 * 1024 * 1024;
 import { listTools, type McpServerConfig, type McpTool } from "../_shared/mcp.ts";
 import {
   connectSandbox,
@@ -440,6 +442,22 @@ Deno.serve(async (req) => {
         });
       }
       return json({ ok: true, name, kind: allowed.kind, mime: mimeOf(name), bytes: bytes.byteLength, content_base64: bytesToBase64(bytes) });
+    }
+
+    if (action === "download") {
+      // 응시자가 작업 폴더의 파일을 자기 PC 로 내려받는다(형식 제한 없음, 10MB 까지). 보기와 같이 과정 기록에는 남기지 않는다.
+      const rel = String(body.path ?? "");
+      let bytes: Uint8Array;
+      try {
+        bytes = await sandbox.downloadFile(rel);
+      } catch (e) {
+        return json({ error: e instanceof SandboxPathError ? e.message : "파일을 읽지 못했습니다." }, 400);
+      }
+      const name = rel.split("/").pop() || rel;
+      if (bytes.byteLength > DOWNLOAD_MAX_BYTES) {
+        return json({ ok: false, name, bytes: bytes.byteLength, error: "10MB 를 넘는 파일은 내려받을 수 없습니다." });
+      }
+      return json({ ok: true, name, mime: mimeOf(name), bytes: bytes.byteLength, content_base64: bytesToBase64(bytes) });
     }
 
     if (action === "submit") {
