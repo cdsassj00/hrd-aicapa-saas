@@ -23,6 +23,9 @@ import {
   type EventRole,
 } from "../_shared/examAgent.ts";
 import { hasFixture, writeFixtures } from "../_shared/fixtures.ts";
+import {
+  isUnmodifiedTaskFile, markTaskFiles, readTaskFiles, type TaskFile,
+} from "../_shared/taskFiles.ts";
 import { bytesToBase64, mimeOf, previewAllowed } from "../_shared/artifactPreview.ts";
 import { listTools, type McpServerConfig, type McpTool } from "../_shared/mcp.ts";
 import {
@@ -66,6 +69,11 @@ function makeRecorder(service: SupabaseClient, agentId: string, startSeq: number
       return seq;
     },
   };
+}
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** 작업 공간이 열린 환경을 기록한다. 실패해도 시험은 계속되어야 한다 */
@@ -174,7 +182,7 @@ Deno.serve(async (req) => {
     const findAgent = async () => {
       const q = service
         .from("exam_agent_sessions")
-        .select("id, sandbox_id, status, turn_count, question_id, prompt_tokens, completion_tokens")
+        .select("id, sandbox_id, status, turn_count, question_id, prompt_tokens, completion_tokens, env_snapshot")
         .eq("session_id", sessionId);
       const { data } = questionId
         ? await q.eq("question_id", questionId).maybeSingle()
@@ -190,7 +198,7 @@ Deno.serve(async (req) => {
         try {
           sandbox = await connectSandbox(agent.sandbox_id);
           await sandbox.touch();
-          return json({ agent_id: agent.id, reused: true });
+          return json({ agent_id: agent.id, reused: true, task_files: readTaskFiles(agent.env_snapshot).length });
         } catch {
           await service
             .from("exam_agent_sessions")
@@ -250,6 +258,19 @@ Deno.serve(async (req) => {
         }
       }
 
+      // 시스템이 넣어 준 과제 자료를 찍어 둔다. 응시자 화면에서 "과제 자료"로 구분하고,
+      // 받은 자료를 그대로 제출하는 것을 막는 근거다(_shared/taskFiles.ts).
+      const task_files: TaskFile[] = [];
+      try {
+        for (const f of await sandbox.listFiles()) {
+          if (f.isDir) continue;
+          const b = await sandbox.downloadFile(f.path);
+          task_files.push({ path: f.path, bytes: b.byteLength, sha256: await sha256Hex(b) });
+        }
+      } catch (e) {
+        console.error("[exam-agent] task file snapshot failed", e);
+      }
+
       // 이 작업 공간이 실제로 어떤 환경에서 열렸는지. 채점·이의제기 때 근거다.
       const mcpAllow = Array.isArray(env.mcp) ? (env.mcp as string[]) : null;
       const loaded = await loadMcp(service, String(session.org_id), mcpAllow);
@@ -260,6 +281,7 @@ Deno.serve(async (req) => {
         mcp_failed: loaded.failed,
         mcp_tools: loaded.tools.map((t) => t.exposedName),
         template: Deno.env.get("E2B_TEMPLATE") ? "custom" : "base",
+        task_files,
         at: new Date().toISOString(),
       };
 
@@ -274,7 +296,7 @@ Deno.serve(async (req) => {
           .eq("id", agent.id);
         if (error) throw error;
         await snapshotEnv(service, agent.id, service_env);
-        return json({ agent_id: agent.id, reused: false, fixture: fixtureLog || null });
+        return json({ agent_id: agent.id, reused: false, fixture: fixtureLog || null, task_files: task_files.length });
       }
 
       const { data: created, error } = await service
@@ -290,7 +312,7 @@ Deno.serve(async (req) => {
         .single();
       if (error || !created) throw error ?? new Error("작업 공간 생성 실패");
       await snapshotEnv(service, created.id, service_env);
-      return json({ agent_id: created.id, reused: false, fixture: fixtureLog || null });
+      return json({ agent_id: created.id, reused: false, fixture: fixtureLog || null, task_files: task_files.length });
     }
 
     // start 외의 동작은 모두 기존 작업 공간이 있어야 한다.
@@ -324,10 +346,34 @@ Deno.serve(async (req) => {
       );
     }
 
+    const taskFiles = readTaskFiles(agent.env_snapshot);
+    const listMarked = async () => markTaskFiles(await sandbox!.listFiles().catch(() => []), taskFiles);
+
     if (action === "files") {
       const path = typeof body.path === "string" ? body.path : undefined;
-      const files = await sandbox.listFiles(path);
+      const files = markTaskFiles(await sandbox.listFiles(path), taskFiles);
       return json({ files });
+    }
+
+    if (action === "submitted") {
+      // 답안 칸이 "지금 제출된 결과물"을 다시 그릴 때 쓴다.
+      const { data } = await service
+        .from("exam_agent_artifacts").select("sandbox_path")
+        .eq("agent_id", agent.id).eq("submitted", true);
+      return json({ paths: (data ?? []).map((r) => String(r.sandbox_path)) });
+    }
+
+    if (action === "unsubmit") {
+      // 답안 칸에서 체크를 끈다. 저장한 파일은 그대로 두고 채점 대상에서만 뺀다(ai-grade 는 submitted=true 만 본다).
+      let abs: string;
+      try {
+        abs = resolveWorkPath(String(body.path ?? ""));
+      } catch (e) {
+        return json({ error: e instanceof SandboxPathError ? e.message : "경로 오류" }, 400);
+      }
+      await service.from("exam_agent_artifacts").update({ submitted: false })
+        .eq("agent_id", agent.id).eq("sandbox_path", abs);
+      return json({ ok: true });
     }
 
     if (action === "upload") {
@@ -372,7 +418,7 @@ Deno.serve(async (req) => {
         content: { uploaded: `uploads/${safe}`, bytes: bytes.byteLength },
       });
 
-      const files = await sandbox.listFiles().catch(() => []);
+      const files = await listMarked();
       return json({ ok: true, path: `uploads/${safe}`, bytes: bytes.byteLength, files });
     }
 
@@ -409,6 +455,11 @@ Deno.serve(async (req) => {
       if (bytes.byteLength > MAX_SUBMIT_BYTES) {
         return json({ error: "제출 파일이 너무 큽니다(20MB 초과)." }, 400);
       }
+      const sha256 = await sha256Hex(bytes);
+      // 받은 과제 자료를 그대로 내는 것은 결과물이 아니다. 고쳐 쓴 파일은 받는다.
+      if (isUnmodifiedTaskFile(abs, sha256, taskFiles)) {
+        return json({ error: "과제 자료는 그대로 제출할 수 없습니다. 작업한 결과 파일을 제출해 주세요." }, 400);
+      }
 
       // answer-files 버킷은 <session_id>/... 규약을 쓴다(0017).
       const name = abs.slice(WORK_DIR.length + 1).replace(/[^\w.\-/]/g, "_");
@@ -420,11 +471,6 @@ Deno.serve(async (req) => {
         console.error("[exam-agent] upload failed", upErr);
         return json({ error: "파일 저장에 실패했습니다." }, 500);
       }
-
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
-      const sha256 = Array.from(new Uint8Array(digest))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
 
       const { error: artErr } = await service.from("exam_agent_artifacts").upsert(
         {
@@ -529,7 +575,7 @@ Deno.serve(async (req) => {
       })
       .eq("id", agent.id);
 
-    const files = await sandbox.listFiles().catch(() => []);
+    const files = await listMarked();
 
     return json({
       reply: result.reply,
