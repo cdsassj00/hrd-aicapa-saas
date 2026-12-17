@@ -84,7 +84,13 @@ export function strengthsAndGaps(scores: CompetencyScore[], k = 2) {
 
 /** 문항 본문 첫 줄을 제목으로 (마크다운 기호 제거, 60자). */
 export function questionTitle(content: string | null | undefined, fallback: string) {
-  const line = (content ?? '').split('\n').map(s => s.replace(/^[#>*\-\s]+/, '').trim()).find(Boolean);
+  const line = (content ?? '').split('\n')
+    .map(s => s.replace(/^[#>*\-\s]+/, '')
+      // 줄 안의 강조·코드·링크 기호도 걷어 낸다 — 리포트·통계에 "**가장 먼저**" 처럼 보이던 문제
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\*\*|__|`/g, '')
+      .trim())
+    .find(Boolean);
   if (!line) return fallback;
   return line.length > 60 ? line.slice(0, 60) + '…' : line;
 }

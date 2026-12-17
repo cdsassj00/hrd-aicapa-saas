@@ -21,9 +21,11 @@ const questionTypeLabels: Record<string, string> = {
 interface ExamPolicyBannerProps {
   questionType: string;
   customTexts?: ExamCustomTexts | null;
+  /** 플랫폼 안 AI 작업 공간(tool_req = code_sandbox)에서 푸는 문항. 외부 AI 링크를 보이지 않는다. */
+  inWorkspace?: boolean;
 }
 
-export default function ExamPolicyBanner({ questionType, customTexts }: ExamPolicyBannerProps) {
+export default function ExamPolicyBanner({ questionType, customTexts, inWorkspace = false }: ExamPolicyBannerProps) {
   const ct = mergeCustomTexts(customTexts);
   const isRestricted = questionType === 'multiple_choice' || questionType === 'short_answer' || questionType === 'essay';
   const isWorkBased = questionType === 'work_based';
@@ -55,6 +57,12 @@ export default function ExamPolicyBanner({ questionType, customTexts }: ExamPoli
               <p key={i}>{line}</p>
             ))}
           </div>
+          {inWorkspace ? (
+            // 작업 공간 문항은 그 창의 대화·실행 기록으로 채점한다 — 외부 AI 를 안내하면 작업 공간 경고와 어긋난다
+            <p className="pt-1 text-[11px] font-medium text-success">
+              오른쪽 AI 작업 공간의 AI를 사용하세요. 대화·실행 과정이 기록되어 채점에 반영됩니다.
+            </p>
+          ) : (
           <div className="flex flex-wrap gap-1.5 pt-1">
             {ALLOWED_TOOLS.map(tool => (
               <Badge key={tool.name} variant="outline" className="text-[9px] px-1.5 py-0 gap-1 cursor-default">
@@ -66,6 +74,7 @@ export default function ExamPolicyBanner({ questionType, customTexts }: ExamPoli
               외 프로그램
             </Badge>
           </div>
+          )}
         </div>
       </div>
     );

@@ -50,4 +50,8 @@ describe('questionTitle', () => {
     expect(questionTitle('\n## 매출 데이터 정리\n본문', 'Q1')).toBe('매출 데이터 정리');
     expect(questionTitle('', 'Q1')).toBe('Q1');
   });
+  it('줄 안의 굵게·코드·링크 기호도 제거', () => {
+    expect(questionTitle('자료를 넣기 전에 **가장 먼저** 확인할 것은?', 'Q1')).toBe('자료를 넣기 전에 가장 먼저 확인할 것은?');
+    expect(questionTitle('`완료` 주문만 [기준](https://x.y) 대로', 'Q1')).toBe('완료 주문만 기준 대로');
+  });
 });
