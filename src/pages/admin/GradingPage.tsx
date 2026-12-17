@@ -21,6 +21,7 @@ import CrossTableDialog from '@/components/grading/CrossTableDialog';
 import { normalizeQuestion, getSlotValues, type SubmissionSlot, type NormalizedQuestion } from '@/lib/examStructure';
 import { downloadAnswerBundle, importScoresCsv, type BundleProgress } from '@/lib/examBulkExport';
 import SubmittedArtifacts from '@/components/grading/SubmittedArtifacts';
+import MarkdownView from '@/components/exam/MarkdownView';
 
 /** 자동채점: exact / numeric. 결과는 슬롯 만점 또는 0, 사람이 덮어쓸 수 있음. */
 function autoGradeSlot(slot: SubmissionSlot, value: string): { score: number; matched: boolean } | null {
@@ -731,7 +732,10 @@ export default function GradingPage() {
                       {qTotal}<span className="text-muted-foreground">/{qMax}점</span>
                     </span>
                   </div>
-                  <div className="bg-muted/30 p-3 rounded text-[12px] max-h-[120px] overflow-auto whitespace-pre-wrap">{question?.content}</div>
+                  <div className="bg-muted/30 p-3 rounded max-h-[160px] overflow-auto">
+                    {/* 응시 화면과 같은 렌더러 — 기호째("### 상황", "**…**") 보이지 않게 */}
+                    <MarkdownView content={question?.content} variant="scenario" className="text-[12.5px] leading-relaxed [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" />
+                  </div>
 
                   {/* 슬롯별 채점 */}
                   <div className="space-y-2">
