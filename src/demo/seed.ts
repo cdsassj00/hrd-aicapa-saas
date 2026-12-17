@@ -120,6 +120,12 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
     t.exam_agent_sessions.push({ id: `dag${i}`, session_id: id, question_id: 'dq4', org_id: ORG_ID, turn_count: 6 + (i % 9), prompt_tokens: 9000 + i * 700, completion_tokens: 4000 + i * 300, created_at: iso(-50) });
     if (!inProgress) t.exam_agent_artifacts.push({ id: `dar${i}`, org_id: ORG_ID, agent_id: `dag${i}`, sandbox_path: '/home/user/work/category_stats.csv', submitted: true });
   });
+  // 초대 명단 — 응시한 18명 + 아직 접속하지 않은 2명 (감독 화면 '초대 인원 · 접속 현황', 수강생 관리)
+  [...NAMES, '문하린', '배준서'].forEach((name, i) => t.exam_invitations.push({
+    id: `dinv${i}`, exam_id: EXAM_ID, org_id: ORG_ID, email: `du${i}@demo.ai-hrd.com`, name,
+    session_id: i < NAMES.length ? `ds${i}` : null, code_hash: `demo-${i}`,
+    sent_at: iso(-60 * 24 * 2), accepted_at: i < NAMES.length ? iso(-60 * 24) : null, created_at: iso(-60 * 24 * 2),
+  }));
   const events = ['tab_switch', 'face_missing', 'tab_switch', 'multiple_faces', 'tab_switch'];
   events.forEach((e, i) => t.monitoring_events.push({ id: `dme${i}`, session_id: `ds${[4, 4, 9, 16, 2][i]}`, org_id: ORG_ID, event_type: e, detected_at: iso(-40 + i * 6), created_at: iso(-40 + i * 6), details: {}, question_number: [2, 2, 1, 3, 2][i] }));
 

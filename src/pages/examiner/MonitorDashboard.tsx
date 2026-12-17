@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { useMonitorPerfMetrics } from '@/hooks/useMonitorPerfMetrics';
 import MonitorPerfPanel from '@/components/examiner/MonitorPerfPanel';
+import { inviteLabel, joinLabel } from '@/lib/monitorSummary';
 
 const eventTypeLabels: Record<string, string> = {
   face_missing: '얼굴 이탈',
@@ -63,6 +64,8 @@ export default function MonitorDashboard() {
   const [inactiveOpen, setInactiveOpen] = useState(false);
   const [quickMsg, setQuickMsg] = useState<Record<string, string>>({});
   const [invitationCount, setInvitationCount] = useState(0);
+  // 접속 현황 — 목록(진행·대기·제출)과 달리 채점이 끝난 응시도 센다. 안 그러면 채점 뒤 숫자가 줄어든다.
+  const [joinedCount, setJoinedCount] = useState(0);
 
   // Feature 1: Global announcement
   const [announceOpen, setAnnounceOpen] = useState(false);
@@ -375,6 +378,13 @@ export default function MonitorDashboard() {
     setInvitationCount(invCount || 0);
 
     trackQuery();
+    const { count: joined } = await supabase
+      .from('exam_sessions')
+      .select('id', { count: 'exact', head: true })
+      .eq('exam_id', selectedExam);
+    setJoinedCount(joined || 0);
+
+    trackQuery();
 
     const { data: sessData } = await supabase
       .from('exam_sessions')
@@ -602,16 +612,11 @@ export default function MonitorDashboard() {
             </div>
             <div className="flex items-center justify-between rounded-md border px-3 py-2">
               <span className="text-muted-foreground">초대 인원</span>
-              <span className="font-medium">{invitationCount}명</span>
+              <span className="font-medium">{inviteLabel(invitationCount)}</span>
             </div>
             <div className="flex items-center justify-between rounded-md border px-3 py-2">
               <span className="text-muted-foreground">접속 현황</span>
-              <span className="font-medium">
-                {sessions.length}/{invitationCount}명
-                {invitationCount > 0 && (
-                  <span className="text-muted-foreground ml-1">({Math.round((sessions.length / invitationCount) * 100)}%)</span>
-                )}
-              </span>
+              <span className="font-medium">{joinLabel(joinedCount, invitationCount)}</span>
             </div>
             <div className="flex items-center justify-between rounded-md border px-3 py-2">
               <span className="text-muted-foreground">현재 진행중</span>
