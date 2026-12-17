@@ -97,6 +97,8 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
   };
 
   // 응시자 18명 — 채점 완료 13 · 채점 대기 2 · 응시 중 3
+  // 감독관이 플래그한 응시 — 정민준(4, 채점 완료) · 안채원(16, 응시 중 · 복수 인원 감지). 모니터링 요약의 '이상징후 세션'에 잡힌다
+  const FLAGGED = [4, 16];
   NAMES.forEach((_, i) => {
     const id = `ds${i}`;
     const inProgress = i >= 15;
@@ -107,7 +109,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
       id, exam_id: EXAM_ID, org_id: ORG_ID, applicant_id: `du${i}`,
       status: inProgress ? 'in_progress' : graded ? (score! >= 70 ? 'passed' : 'failed') : 'submitted',
       score_total: score, start_time: iso(-55 + i), submit_time: inProgress ? null : iso(-10 + i - 18),
-      submit_reason: inProgress ? null : 'manual', is_flagged: i === 4, grade_level_id: null, created_at: iso(-60),
+      submit_reason: inProgress ? null : 'manual', is_flagged: FLAGGED.includes(i), grade_level_id: null, created_at: iso(-60),
     });
     if (!inProgress) {
       QUESTIONS.forEach((q, k) => t.answers.push({
