@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  userTurns, buildInsightMessages, parseInsights, behaviorProfile, BEHAVIORS, QUESTION_TYPES,
+  userTurns, buildInsightMessages, parseInsights, behaviorProfile, BEHAVIORS,
 } from '../../supabase/functions/_shared/reportInsights';
 import { PROCESS_RUBRIC, rubricForPrompt } from '../../supabase/functions/_shared/competencyRubric';
 
@@ -33,7 +33,7 @@ describe('응시자 지시 턴 뽑기', () => {
 });
 
 describe('분석 지시문', () => {
-  it('결과물 파일·답안·함정·기준표·질문 유형을 넣고, AI 사용법 면접이 아님을 밝힌다', () => {
+  it('결과물 파일·답안·함정·기준표·행동 태그를 넣고, 면접 질문은 만들지 않는다', () => {
     const msgs = buildInsightMessages({
       examTitle: '체험 회차',
       items: [{ order: 4, title: '주문 데이터 분석', type: 'work_based', score: 21, points: 50, competencies: ['비판적 검증 역량'], traps: 'ROAS 는 보고 값', answerText: '완료 주문 271건 기준' }],
@@ -43,21 +43,17 @@ describe('분석 지시문', () => {
     });
     const sys = String(msgs[0].content);
     const user = String(msgs[1].content);
-    expect(sys).toMatch(/AI 를 어떻게 썼는지' 묻는 면접이 아니다/);
+    expect(sys).toMatch(/데이터 내용 자체가 아니라 일하는 방식/);
+    expect(user).not.toContain('interview');
     expect(user).toContain('### summary.md');
     expect(user).toContain('재구매율 34.7%');
     expect(user).toContain('완료 주문 271건 기준');
     expect(user).toContain('심어 둔 함정');
     expect(user).toContain('CAP.E');
-    for (const q of QUESTION_TYPES) expect(user).toContain(q.key);
     for (const b of BEHAVIORS) expect(user).toContain(b.key);
   });
 });
 
-const q = (type: string, extra: Record<string, unknown> = {}) => ({
-  type, competency: 'CAP.F', question: `${type} 질문`, why: '결과물 3절의 결론 때문', probes: ['꼬리 1', '꼬리 2', '꼬리 3', '꼬리 4'],
-  rubric: { strong: '근거와 대안을 함께 말함', adequate: '근거만 말함', weak: 'AI가 그렇게 했다고만 말함' }, ...extra,
-});
 const raw = JSON.stringify({
   turn_tags: [
     { turn: 1, tags: ['explore', 'nonsense'] },
@@ -76,13 +72,6 @@ const raw = JSON.stringify({
   ],
   strengths: [{ text: '보고 수치를 검증했다', competency: 'CAP.E', ref: '턴 2' }, '문자열도 받는다'],
   risks: [{ text: '재구매율 기준 설명 부족', competency: 'CAP.B', ref: 'summary.md' }],
-  interview: {
-    goal: '결과물의 결론을 스스로 방어할 수 있는지',
-    questions: [
-      q('deep_dive'), q('ai_reflection'), q('ownership'), q('ai_reflection'), q('tradeoff', { type: 'weird' }),
-      q('transfer', { rubric: { strong: '', weak: '' } }),
-    ],
-  },
 });
 
 describe('분석 결과 해석', () => {
@@ -94,18 +83,13 @@ describe('분석 결과 해석', () => {
   it('역량 판정: 코드·수준이 맞고 근거가 있는 것만, 중복 없이 코드 순', () => {
     expect(r.competency_judgments.map((j) => [j.code, j.level])).toEqual([['CAP.B', 2], ['CAP.E', 4]]);
   });
-  it('면접: 소유권 확인이 맨 앞, AI 협업 성찰은 하나, 평가 기준 없는 질문은 버림, 모르는 유형은 심층으로', () => {
-    expect(r.interview.goal).toContain('방어');
-    expect(r.interview.questions.map((x) => x.type)).toEqual(['ownership', 'deep_dive', 'ai_reflection', 'deep_dive']);
-    expect(r.interview.questions[0].probes).toHaveLength(3);
-  });
   it('근거 노트: 문자열도 받고 역량 코드를 정리', () => {
     expect(r.strengths[1]).toEqual({ text: '문자열도 받는다', competency: '', ref: '' });
     expect(r.risks[0].competency).toBe('CAP.B');
   });
-  it('JSON 이 아니거나 질문이 없으면 실패로 알린다', () => {
+  it('JSON 이 아니거나 내용이 비면 실패로 알린다', () => {
     expect(() => parseInsights('not json', 1)).toThrow(/해석/);
-    expect(() => parseInsights('{"interview":{"questions":[]}}', 1)).toThrow(/면접 질문/);
+    expect(() => parseInsights('{"turn_tags":[],"competency_judgments":[]}', 1)).toThrow(/비어/);
   });
 });
 

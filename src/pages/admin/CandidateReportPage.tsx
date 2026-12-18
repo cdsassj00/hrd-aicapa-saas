@@ -172,22 +172,23 @@ export default function CandidateReportPage() {
                   <Callout tone="gap" title="보완이 필요한 역량" items={sg.gaps.map(s => `${s.name} ${s.percent}%`)} />
                 </div>
               )}
-              {data.insights && <CompetencyJudgments judgments={data.insights.payload.competency_judgments} />}
-              {data.insights && <EvidenceNotes strengths={data.insights.payload.strengths} risks={data.insights.payload.risks} />}
-            </section>
-
-            {/* 03 면접 질문 가이드 — 기록의 특정 장면을 근거로 한 응시자별 질문 */}
-            <section className={data.insights ? '' : 'print:hidden'}>
-              <SectionTitle no="03" title="구조화 면접 가이드" />
+              {/* 과정 관찰 판정 — AI 심화 분석(행동 기준표). 없으면 만들기 버튼 */}
               {data.insights ? (
                 <>
-                  <InsightsMeta createdAt={data.insights.created_at} busy={insBusy} onRefresh={() => void generateInsights(true)} />
-                  <InterviewGuide insights={data.insights.payload} />
+                  <div className="mt-5"><InsightsMeta createdAt={data.insights.created_at} busy={insBusy} onRefresh={() => void generateInsights(true)} /></div>
+                  <CompetencyJudgments judgments={data.insights.payload.competency_judgments} />
+                  <EvidenceNotes strengths={data.insights.payload.strengths} risks={data.insights.payload.risks} />
                   {insError && <p className="mt-2 text-[12px] text-destructive print:hidden">{insError}</p>}
                 </>
               ) : (
-                <InsightsGenerateCard busy={insBusy} error={insError} onGenerate={() => void generateInsights(false)} />
+                <div className="mt-5"><InsightsGenerateCard busy={insBusy} error={insError} onGenerate={() => void generateInsights(false)} /></div>
               )}
+            </section>
+
+            {/* 03 AI 활용 역량 면접 가이드 — 범용 질문 은행에서, 과정 판정에 따라 순서를 정한다 */}
+            <section>
+              <SectionTitle no="03" title="AI 활용 역량 면접 가이드" />
+              <InterviewGuide judgments={data.insights?.payload.competency_judgments ?? []} />
             </section>
 
             {/* 04 응시 과정 — 감독·AI 활용 숫자 + 사고 과정 프로필 */}

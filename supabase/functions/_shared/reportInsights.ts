@@ -1,12 +1,11 @@
-// 응시자 리포트 심화 분석 — 과정 역량 판정 · 구조화 면접 가이드 · 사고 과정 프로필.
+// 응시자 리포트 심화 분석 — 과정 역량 판정 · 사고 과정 프로필.
 //
-// 채점(문항 점수)이 "얼마나 맞혔나"라면, 이 분석은 세 가지를 더한다.
+// 채점(문항 점수)이 "얼마나 맞혔나"라면, 이 분석은 "어떻게 일했나"를 더한다.
 //   1) 과정 역량 판정: 6대 역량을 기준표(competencyRubric.ts, 행동 기준 4단계)로 판정한다.
 //      관찰 지점은 대화·실행·결과물·답안이고, 판정마다 근거(턴 번호·파일·답안 인용)가 붙는다.
-//   2) 구조화 면접 가이드: 면접관이 결과물을 앞에 두고 파고드는 질문. AI 사용법을 묻는 면접이 아니다.
-//      ① 결과물 소유권 확인(AI 없이 자기 결과물을 설명할 수 있는가) → ② 결과물 심층(근거·가정·대안)
-//      → ③ 판단·트레이드오프 → ④ 현업 전이 → ⑤ AI 협업 성찰(최대 1개). 질문마다 답변 평가 기준(우수·보통·미흡)과 꼬리 질문.
-//   3) 사고 과정 프로필: 응시자 지시를 턴마다 행동 태그로 나눠 흐름을 보인다.
+//   2) 사고 과정 프로필: 응시자 지시를 턴마다 행동 태그로 나눠 흐름을 보인다.
+// 면접 질문은 여기서 만들지 않는다 — 시험 과제(가상 데이터)를 다시 묻는 면접은 의미가 없다.
+// 면접은 범용 AI 활용 역량 질문 은행(interviewBank.ts)에서 고르고, 이 판정은 "무엇을 먼저 물을지"만 정한다.
 //
 // Deno(엣지 함수)·Vite(리포트 화면) 양쪽에서 import 하므로 외부 의존성 없는 순수 TS(설계문서 §8).
 
@@ -33,17 +32,6 @@ export const BEHAVIORS: BehaviorDef[] = [
   { key: "delegate", label: "통째 위임", desc: "맥락·기준 없이 과제 전체를 그대로 맡긴다", caution: true },
 ];
 const KEYS = new Set<string>(BEHAVIORS.map((b) => b.key));
-
-/** 면접 질문 유형 — 순서대로 진행한다 */
-export const QUESTION_TYPES = [
-  { key: "ownership", label: "결과물 소유권 확인", desc: "AI 없이 자기 결과물의 결론과 수치가 어떻게 나왔는지 설명할 수 있는가" },
-  { key: "deep_dive", label: "결과물 심층", desc: "결과물의 특정 결론·수치·가정을 짚어 근거와 다른 해석 가능성을 묻는다" },
-  { key: "tradeoff", label: "판단·트레이드오프", desc: "택한 안과 버린 안, 포기한 것과 위험을 묻는다" },
-  { key: "transfer", label: "현업 전이", desc: "조건이 바뀌거나 실제 조직에 적용할 때 무엇을 어떻게 바꿀지 묻는다" },
-  { key: "ai_reflection", label: "AI 협업 성찰", desc: "AI 결과를 믿거나 의심한 결정적 순간과 그 판단 근거" },
-] as const;
-export type QuestionType = (typeof QUESTION_TYPES)[number]["key"];
-const QTYPES = new Set<string>(QUESTION_TYPES.map((q) => q.key));
 
 export interface UserTurn { turn: number; seq: number; text: string }
 
@@ -84,16 +72,6 @@ export interface CompetencyJudgment {
   evidence: Evidence[];
 }
 
-export interface InterviewQuestion {
-  type: QuestionType;
-  competency: CompetencyCode | null;
-  question: string;
-  /** 왜 묻는가 — 결과물·기록의 어느 부분 때문인지 */
-  why: string;
-  probes: string[];
-  rubric: { strong: string; adequate: string; weak: string };
-}
-
 /** 근거가 붙은 한 줄 평가 — 어느 턴(또는 결과물)에서 보였는지 짚는다 */
 export interface EvidenceNote { text: string; competency: string; ref: string }
 
@@ -109,7 +87,6 @@ export interface ReportInsights {
   competency_judgments: CompetencyJudgment[];
   strengths: EvidenceNote[];
   risks: EvidenceNote[];
-  interview: { goal: string; questions: InterviewQuestion[] };
 }
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) + "…" : s);
@@ -123,7 +100,6 @@ export function buildInsightMessages(input: {
   transcript: string;
 }) {
   const behaviorList = BEHAVIORS.map((b) => `- ${b.key} (${b.label}): ${b.desc}`).join("\n");
-  const qtypeList = QUESTION_TYPES.map((q) => `- ${q.key} (${q.label}): ${q.desc}`).join("\n");
   const items = input.items
     .map((q) => {
       const score = q.score == null ? "미채점" : `${q.score}/${q.points}점`;
@@ -144,15 +120,10 @@ export function buildInsightMessages(input: {
 
   const system =
     "당신은 채용 평가 전문가입니다. 응시자가 AI 와 협업해 과제를 푼 기록과 결과물을 읽고, " +
-    "(1) 6대 역량을 주어진 행동 기준표로 판정하고 (2) 면접관이 결과물을 앞에 두고 쓸 구조화 면접 질문을 만들며 " +
-    "(3) 응시자 지시를 턴마다 행동 태그로 분류합니다.\n" +
+    "(1) 6대 역량을 주어진 행동 기준표로 판정하고 (2) 응시자 지시를 턴마다 행동 태그로 분류합니다.\n" +
     "판정 원칙: 기준표의 수준 문장과 실제 관찰을 대조해 정한다. 근거(턴 번호·파일명·문항 번호)가 없으면 그 역량은 판정하지 않는다. " +
-    "말로만 했다고 한 것은 인정하지 않고, 실행 기록이나 결과물로 확인되는 것만 인정한다.\n" +
-    "면접 원칙: 이것은 'AI 를 어떻게 썼는지' 묻는 면접이 아니다. 결과물의 결론·수치·가정·판단을 짚어, 응시자가 그 결과물을 " +
-    "스스로 이해하고 방어하고 현업에 옮길 수 있는지 확인하는 면접이다. 질문은 반드시 결과물이나 기록의 구체적 내용(숫자·문장·선택)을 인용한다. " +
-    "누구에게나 할 수 있는 일반 질문, 예/아니오로 끝나는 질문, 정답을 알려 주는 유도 질문은 만들지 않는다. " +
-    "첫 질문은 결과물 소유권 확인(ownership)이다. AI 협업 성찰(ai_reflection)은 최대 1개만 둔다. " +
-    "판정이 낮거나 근거가 불충분한 역량, 놓친 함정을 우선 확인한다. 말투는 중립적으로 쓴다. 반드시 JSON 만 출력한다.";
+    "말로만 했다고 한 것은 인정하지 않고, 실행 기록이나 결과물로 확인되는 것만 인정한다. 과제 데이터는 가상이므로 " +
+    "데이터 내용 자체가 아니라 일하는 방식(지시·검증·판단·완결)을 본다. 말투는 중립적으로 쓴다. 반드시 JSON 만 출력한다.";
 
   const user = `[시험] ${input.examTitle}
 
@@ -174,9 +145,6 @@ ${rubricForPrompt()}
 [행동 태그 — 이 키만 쓴다. 한 턴에 1~3개]
 ${behaviorList}
 
-[면접 질문 유형 — 이 키만 쓴다]
-${qtypeList}
-
 다음 JSON 으로만 답하세요.
 {"turn_tags":[{"turn":1,"tags":["explore","define"]}],
  "process_summary":"일하는 방식 요약 2~3문장(구체적 장면 포함)",
@@ -184,14 +152,9 @@ ${qtypeList}
  "competency_judgments":[{"code":"CAP.E","level":3,"rationale":"기준표 수준 문장과 관찰을 잇는 한두 문장",
    "evidence":[{"source":"대화|실행|결과물|답안","ref":"턴 3 또는 파일명 또는 문항 4","text":"관찰한 사실 한 문장"}]}],
  "strengths":[{"text":"강점 한 문장","competency":"CAP.B","ref":"턴 2 또는 결과물"}],
- "risks":[{"text":"면접에서 확인할 점 한 문장","competency":"CAP.E","ref":"summary.md"}],
- "interview":{"goal":"이 응시자 면접에서 확인할 핵심 1~2문장",
-   "questions":[{"type":"ownership|deep_dive|tradeoff|transfer|ai_reflection","competency":"CAP.F",
-     "question":"질문(결과물의 구체 내용을 인용)","why":"왜 묻는가 — 결과물·기록의 어느 부분 때문인지",
-     "probes":["꼬리 질문 1","꼬리 질문 2"],
-     "rubric":{"strong":"우수한 답변의 모습","adequate":"보통 답변의 모습","weak":"미흡한 답변의 신호"}}]}}
+ "risks":[{"text":"면접에서 확인할 점 한 문장(일하는 방식에 대한 것)","competency":"CAP.E","ref":"summary.md"}]}
 turn_tags 는 모든 턴을 빠짐없이(턴이 없으면 빈 배열). key_moments 2~6개, competency_judgments 는 근거가 있는 역량만(코드는 CAP.A~CAP.F),
-strengths·risks 각 1~3개, interview.questions 는 5~6개(첫 질문은 ownership, ai_reflection 은 최대 1개)입니다.`;
+strengths·risks 각 1~3개입니다.`;
 
   return [
     { role: "system" as const, content: system },
@@ -200,8 +163,6 @@ strengths·risks 각 1~3개, interview.questions 는 5~6개(첫 질문은 owners
 }
 
 const str = (v: unknown, n: number) => clip(String(v ?? "").trim(), n);
-const strList = (v: unknown, max: number, n: number) =>
-  (Array.isArray(v) ? v : []).map((x) => str(x, n)).filter(Boolean).slice(0, max);
 const SOURCES = new Set<string>(["대화", "실행", "결과물", "답안"]);
 const codeOrNull = (v: unknown): CompetencyCode | null => {
   const s = String(v ?? "").trim().toUpperCase();
@@ -246,26 +207,7 @@ export function parseInsights(raw: string, turnCount: number): ReportInsights {
     judgments.push({ code, level: level as Level, rationale: str(rec(j).rationale, 300), evidence });
   }
   judgments.sort((a, b) => a.code.localeCompare(b.code));
-
-  const iv = rec(o.interview);
-  const questions: InterviewQuestion[] = (Array.isArray(iv.questions) ? iv.questions : [])
-    .map(rec)
-    .map((q) => ({
-      type: (QTYPES.has(String(q.type)) ? String(q.type) : "deep_dive") as QuestionType,
-      competency: codeOrNull(q.competency),
-      question: str(q.question, 320),
-      why: str(q.why, 260),
-      probes: strList(q.probes, 3, 200),
-      rubric: { strong: str(rec(q.rubric).strong, 240), adequate: str(rec(q.rubric).adequate, 240), weak: str(rec(q.rubric).weak, 240) },
-    }))
-    .filter((q) => q.question && q.why && q.rubric.strong && q.rubric.weak);
-  // AI 협업 성찰은 하나만, 소유권 확인은 맨 앞으로
-  let reflection = 0;
-  const ordered = questions
-    .filter((q) => q.type !== "ai_reflection" || reflection++ === 0)
-    .sort((a, b) => Number(b.type === "ownership") - Number(a.type === "ownership"))
-    .slice(0, 6);
-  if (!ordered.length) throw new Error("면접 질문을 만들지 못했습니다.");
+  if (!judgments.length && !tagMap.size && !String(o.process_summary ?? "").trim()) throw new Error("분석 결과가 비어 있습니다.");
 
   const notes = (v: unknown): EvidenceNote[] =>
     (Array.isArray(v) ? v : [])
@@ -289,7 +231,6 @@ export function parseInsights(raw: string, turnCount: number): ReportInsights {
     competency_judgments: judgments,
     strengths: notes(o.strengths),
     risks: notes(o.risks),
-    interview: { goal: str(iv.goal, 300), questions: ordered },
   };
 }
 

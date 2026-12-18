@@ -14,24 +14,18 @@ const ins: ReportInsights = {
   ],
   strengths: [{ text: '검산으로 오류를 찾았다', competency: 'CAP.E', ref: '턴 2' }],
   risks: [{ text: '정제 규칙을 설명하지 못했다', competency: 'CAP.B', ref: 'summary.md' }],
-  interview: {
-    goal: '결과물의 결론을 스스로 방어할 수 있는지',
-    questions: [{
-      type: 'ownership', competency: 'CAP.F', question: '보고서의 핵심 결론과 그 숫자가 나온 과정을 설명해 주세요.',
-      why: 'summary.md 결론이 AI 초안과 거의 같음', probes: ['34.7%는 어떤 기준인가요?'],
-      rubric: { strong: '기준과 한계를 스스로 설명', adequate: '결론만 설명', weak: 'AI가 계산했다고만 답함' },
-    }],
-  },
 };
 
 describe('리포트 심화 분석 화면', () => {
-  it('면접 가이드: 목표·유형·질문·왜 묻나·꼬리 질문·답변 평가 기준', () => {
-    render(<InterviewGuide insights={ins} />);
-    expect(screen.getByText(/스스로 방어할 수 있는지/)).toBeInTheDocument();
-    expect(screen.getByText('결과물 소유권 확인')).toBeInTheDocument();
-    expect(screen.getByText('전략기획·커뮤니케이션 역량')).toBeInTheDocument();
-    expect(screen.getByText(/34.7%는 어떤 기준/)).toBeInTheDocument();
-    expect(screen.getByText('AI가 계산했다고만 답함')).toBeInTheDocument();
+  it('면접 가이드: 범용 질문 은행에서 고르고, 낮은 판정은 보완 확인 이유를 붙인다', () => {
+    render(<InterviewGuide judgments={[{ code: 'CAP.E', level: 2, rationale: '', evidence: [{ source: '대화', ref: '턴 4', text: 'x' }] }]} />);
+    expect(screen.getByText(/새로 익힌 AI 도구나 기능/)).toBeInTheDocument();
+    expect(screen.getByText(/외부 AI 서비스에 넣어도 되는지/)).toBeInTheDocument();
+    expect(screen.getByText(/그럴듯하지만 틀린 답/)).toBeInTheDocument();
+    expect(screen.getAllByText('보완 확인').length).toBeGreaterThan(0);
+    expect(screen.getByText(/턴 4/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /질문 은행 전체 보기/ }));
+    expect(screen.getByTestId('interview-bank')).toBeInTheDocument();
   });
   it('과정 판정: 역량 이름·수준·근거, 판정 기준 펼치기', () => {
     render(<CompetencyJudgments judgments={ins.competency_judgments} />);
