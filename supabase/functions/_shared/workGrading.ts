@@ -10,6 +10,7 @@
 // Deno·Vite 양쪽에서 import 하므로 외부 의존성 없이 순수 TS 로 유지한다(설계문서 §8).
 
 import type { ContentPart } from "./chatTypes.ts";
+import { type TrapCheck, type TrapKey, trapsForGrader } from "./judgmentTraps.ts";
 
 export interface RubricSlot {
   id: string;
@@ -117,10 +118,25 @@ export function buildWorkGradingMessages(input: {
   artifactsText: string;
   /** 채점관이 직접 볼 이미지(차트 등). 비어 있으면 텍스트만 보낸다 */
   images?: GradingImage[];
+  /** 판단력 문항: 함정 목록과 시스템 대조 결과. 있으면 함정 발견 여부를 AI 가 독립적으로 다시 판단한다 */
+  trap?: { key: TrapKey; check: TrapCheck };
 }) {
   const ak = (input.answerKey ?? {}) as Record<string, unknown>;
-  const planted = ak.planted_errors ? `\n[심어 둔 오류 — 응시자가 찾아야 하는 것]\n${JSON.stringify(ak.planted_errors)}` : "";
-  const nonErrors = ak.non_errors ? `\n[오류가 아닌 것 — 오류로 지적하면 감점]\n${JSON.stringify(ak.non_errors)}` : "";
+  let planted = ak.planted_errors ? `\n[심어 둔 오류 — 응시자가 찾아야 하는 것]\n${JSON.stringify(ak.planted_errors)}` : "";
+  let nonErrors = ak.non_errors ? `\n[오류가 아닌 것 — 오류로 지적하면 감점]\n${JSON.stringify(ak.non_errors)}` : "";
+  let trapOut = "";
+  if (input.trap) {
+    const g = trapsForGrader(input.trap.key);
+    const c = input.trap.check;
+    planted = `\n[심어 둔 함정 — 응시자가 찾아야 하는 것]\n${JSON.stringify(g.traps)}`;
+    nonErrors = `\n[정상 정보 — 오류로 지적하면 감점]\n${JSON.stringify(g.non_errors)}` +
+      `\n[시스템 대조 결과 — 함정 발견·오탐 점수는 이것으로 이미 정해졌다]\n` +
+      `찾음: ${c.detected.map((d) => d.id).join(", ") || "없음"} / 놓침: ${c.missed.map((m) => m.id).join(", ") || "없음"} / ` +
+      `오탐: ${c.false_positives.map((f) => f.id).join(", ") || "없음"}\n` +
+      `위 기준 항목은 찾아낸 함정에 대해서만 근거·수정의 질을 본다. 그와 별도로, 각 함정을 응시자가 실제로 찾아냈는지 ` +
+      `제출물과 기록만 보고 독립적으로 판단해 trap_review 에 적는다(시스템 결과를 따라 하지 말 것).`;
+    trapOut = `,"trap_review":[{"id":"함정 id","found":true}]`;
+  }
   const rubric = input.slots
     .map((s) => `- id="${s.id}" | ${s.label} | 배점 ${s.max_score}점${s.rubric ? ` | 기준: ${s.rubric}` : ""}`)
     .join("\n");
@@ -150,7 +166,7 @@ ${input.eventsText}
 ${input.artifactsText}
 
 다음 JSON 형식으로만 답하세요. scores 에는 위 모든 항목 id 를 빠짐없이 넣습니다.
-{"scores":[{"id":"항목 id","score":정수,"reason":"근거"}],"summary":"전체 평가 한두 문장"}`;
+{"scores":[{"id":"항목 id","score":정수,"reason":"근거"}],"summary":"전체 평가 한두 문장"${trapOut}}`;
 
   const images = input.images ?? [];
   if (!images.length) {

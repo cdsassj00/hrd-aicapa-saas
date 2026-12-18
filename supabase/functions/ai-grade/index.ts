@@ -9,6 +9,12 @@ import {
 import {
   isVisionImage, slotFileName, slotFilePaths, toDataUrl, VISION_MAX_BYTES, VISION_MAX_IMAGES,
 } from "../_shared/artifactPreview.ts";
+import {
+  checkTraps, parseTrapReview, pickFindingsText, readTrapKey, reviewDisagreements, type TrapCheck, trapFeedback, trapSlotScores,
+} from "../_shared/judgmentTraps.ts";
+
+/** 판단력 문항의 함정 대조 결과 — answer_trap_checks 에 저장(평가자만 읽음) */
+type TrapPayload = { check: TrapCheck; total: number; disagreements: { ai_only: string[]; system_only: string[] } };
 
 // [2026-12 배포] 실무형(작업형·파일 제출 세트 문항)인가 — 과정 기록·산출물로 채점한다(gradeWorkAnswer).
 // 예전에는 '외부 AI 채점 → CSV 업로드'로만 점수가 들어갔다. 이제 플랫폼 안에서 바로 채점한다.
@@ -56,8 +62,9 @@ async function gradeWorkAnswer(
   sessionId: string,
   question: any,
   answer: any,
-): Promise<{ score: number; feedback: string; slot_scores: Record<string, number> }> {
+): Promise<{ score: number; feedback: string; slot_scores: Record<string, number>; trap?: TrapPayload }> {
   const slots = rubricSlots(question.answer_key, question.max_score);
+  const trapKey = readTrapKey(question.answer_key);
 
   const { data: agents } = await supabase
     .from("exam_agent_sessions").select("id").eq("session_id", sessionId).eq("question_id", question.id);
@@ -106,21 +113,35 @@ async function gradeWorkAnswer(
   const answerText = [answer?.content, answer?.slot_values ? JSON.stringify(answer.slot_values) : ""]
     .filter((s) => s && String(s).trim() && String(s) !== "{}").join("\n");
 
+  // 판단력 문항: 함정 발견·오탐은 정답 대조로 정한다. 채점관 AI 는 나머지 항목만 본다.
+  // 받은 자료 원문을 함께 넘겨, 자료를 그대로 옮겨 적은 줄은 지적으로 세지 않는다.
+  let trapCheck: TrapCheck | null = null;
+  if (trapKey) {
+    const { data: fx } = await supabase.from("question_fixtures").select("content").eq("question_id", question.id);
+    const materials = (fx ?? []).map((f: { content: string | null }) => String(f.content ?? ""));
+    trapCheck = checkTraps(pickFindingsText(arts, answerText, trapKey.findingsFile), trapKey, materials);
+  }
+  const fixed = trapKey && trapCheck ? trapSlotScores(trapCheck, trapKey, slots) : {};
+  const aiSlots = slots.filter((s) => !(s.id in fixed));
+  const trapOf = (disagreements = { ai_only: [] as string[], system_only: [] as string[] }): TrapPayload | undefined =>
+    trapKey && trapCheck ? { check: trapCheck, total: trapKey.traps.length, disagreements } : undefined;
+
   // 아무것도 안 했으면 AI 를 부르지 않는다(비용·오채점 방지)
   if (!events.length && !arts.length && !answerText) {
     const zero = Object.fromEntries(slots.map((s) => [s.id, 0]));
-    return { score: 0, slot_scores: zero, feedback: "[AI 실무형 채점]\n작업 기록·제출 파일·답안이 모두 없어 0점입니다." };
+    return { score: 0, slot_scores: zero, feedback: "[AI 실무형 채점]\n작업 기록·제출 파일·답안이 모두 없어 0점입니다.", trap: trapOf() };
   }
 
   const ask = (withImages: boolean) => chatCompletion({
     messages: buildWorkGradingMessages({
       question: question.content ?? "",
-      slots,
+      slots: aiSlots,
       answerKey: question.answer_key,
       answerText,
       eventsText: summarizeEvents(events),
       artifactsText: summarizeArtifacts(withImages ? arts : arts.map(({ imageIndex: _i, ...a }) => a)),
       images: withImages ? images : [],
+      trap: trapKey && trapCheck ? { key: trapKey, check: trapCheck } : undefined,
     }),
     // 이미지가 있으면 비전 모델을 따로 지정할 수 있다(없으면 기본 모델 — gpt-4o 계열은 이미지를 받는다).
     model: withImages ? (Deno.env.get("AI_VISION_MODEL") || undefined) : undefined,
@@ -128,17 +149,30 @@ async function gradeWorkAnswer(
   });
 
   // 모델이 이미지를 받지 못하면 텍스트만으로 다시 채점하고, 그림은 사람이 보도록 피드백에 표시한다.
-  const { raw, note: imageNote } = await askWithImageFallback(
-    ask, images.length, (e) => e instanceof AiRateLimitError || e instanceof AiPaymentRequiredError,
-  );
-  const r = parseWorkGrading(raw, slots);
+  // 결정론 항목만 있는 문항이면 AI 를 부르지 않는다.
+  const { raw, note: imageNote } = aiSlots.length
+    ? await askWithImageFallback(ask, images.length, (e) => e instanceof AiRateLimitError || e instanceof AiPaymentRequiredError)
+    : { raw: "{}", note: "" };
+  const r = parseWorkGrading(raw, aiSlots);
+
+  let trapNote = "";
+  let disagreements = { ai_only: [] as string[], system_only: [] as string[] };
+  if (trapKey && trapCheck) {
+    disagreements = reviewDisagreements(trapCheck, parseTrapReview(raw));
+    const fixedLines = slots.filter((s) => s.id in fixed).map((s) => `[${s.label}] ${fixed[s.id]}/${s.max_score} — 시스템 대조`);
+    const diff = disagreements.ai_only.length + disagreements.system_only.length;
+    trapNote = `\n${trapFeedback(trapCheck, trapKey.traps.length)}\n${fixedLines.join("\n")}` +
+      (diff ? `\n(채점관 AI 의 판단이 시스템 대조와 다른 함정 ${diff}개 — 채점자 확인 필요)` : "");
+  }
+  const slot_scores = { ...r.slot_scores, ...fixed };
+  const rawScore = Object.values(slot_scores).reduce((a, b) => a + b, 0);
 
   // 기준표 배점 합과 문항 배점이 다르면 문항 배점으로 환산한다
   const slotMax = slots.reduce((a, s) => a + s.max_score, 0);
   const qMax = Number(question.max_score) || slotMax;
-  const score = slotMax > 0 && slotMax !== qMax ? Math.round((r.score / slotMax) * qMax * 10) / 10 : r.score;
-  const note = slotMax !== qMax ? `\n(기준표 ${r.score}/${slotMax}점 → 문항 배점 환산 ${score}/${qMax}점)` : "";
-  return { score, slot_scores: r.slot_scores, feedback: r.feedback + note + imageNote };
+  const score = slotMax > 0 && slotMax !== qMax ? Math.round((rawScore / slotMax) * qMax * 10) / 10 : rawScore;
+  const note = slotMax !== qMax ? `\n(기준표 ${rawScore}/${slotMax}점 → 문항 배점 환산 ${score}/${qMax}점)` : "";
+  return { score, slot_scores, feedback: r.feedback + trapNote + note + imageNote, trap: trapOf(disagreements) };
 }
 
 async function performGrading(jobId: string, session_id: string) {
@@ -236,7 +270,10 @@ async function performGrading(jobId: string, session_id: string) {
       return null;
     };
 
-    type PerAnswerResult = { answer_id: string; score: number; feedback: string; slot_scores: Record<string, number> };
+    type PerAnswerResult = {
+      answer_id: string; score: number; feedback: string; slot_scores: Record<string, number>;
+      question_id?: string; trap?: TrapPayload;
+    };
     const results: PerAnswerResult[] = [];
     const total = answers.length || 1;
 
@@ -249,7 +286,7 @@ async function performGrading(jobId: string, session_id: string) {
       if (needsExternalGrading(question)) {
         try {
           const w = await gradeWorkAnswer(supabase, session_id, question, answer);
-          results.push({ answer_id: answer.id, ...w });
+          results.push({ answer_id: answer.id, question_id: question.id, ...w });
         } catch (e) {
           const reason = e instanceof AiRateLimitError ? "요청 한도 초과"
             : e instanceof AiPaymentRequiredError ? "크레딧 부족"
@@ -389,6 +426,14 @@ ${val}
         feedback: r.feedback,
         slot_scores: r.slot_scores as any,
       }).eq("id", r.answer_id);
+      // 함정별 상세(어떤 함정을 찾고 놓쳤나)는 정답이 드러나므로 응시자가 읽는 answers 가 아니라
+      // 평가자만 읽는 표에 둔다.
+      if (r.trap && r.question_id) {
+        const { error: tcErr } = await supabase.from("answer_trap_checks").upsert({
+          org_id: session.org_id, session_id, question_id: r.question_id, answer_id: r.answer_id, payload: r.trap,
+        }, { onConflict: "answer_id" });
+        if (tcErr) console.error(`[ai-grade] trap check save failed answer=${r.answer_id}`, tcErr);
+      }
     }
 
     // 실무형까지 모두 채점했으므로 총점·합격 여부를 확정한다.
