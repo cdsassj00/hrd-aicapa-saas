@@ -44,3 +44,11 @@ psql "$DB_URL" \
   --tuples-only \
   -v ON_ERROR_STOP=1 \
   -f "$ROOT/supabase/tests/test_exam_apply.sql"
+
+echo "▶ 리포트 분석 테스트(사고 과정·면접 질문 읽기 권한): ${DB_URL%%\?*}"
+psql "$DB_URL" \
+  --no-psqlrc \
+  --quiet \
+  --tuples-only \
+  -v ON_ERROR_STOP=1 \
+  -f "$ROOT/supabase/tests/report_insights.sql"

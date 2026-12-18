@@ -93,7 +93,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
     ],
     exam_sessions: [], answers: [], monitoring_events: [], exam_agent_sessions: [], exam_agent_artifacts: [],
     exam_chat_messages: [], exam_announcements: [], recording_chunks: [], grading_jobs: [], exam_invitations: [], org_invitations: [],
-    grade_levels: [], certifications: [],
+    grade_levels: [], certifications: [], report_insights: [],
   };
 
   // 응시자 18명 — 채점 완료 13 · 채점 대기 2 · 응시 중 3
@@ -119,7 +119,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
         feedback: graded && q.type === 'work_based' ? '정제 기준(통화기호·결측)을 명시하고 AI 결과를 표본 검산으로 확인했다. 재구매율 산출 기준 설명이 다소 부족하다.' : null,
       }));
     }
-    t.exam_agent_sessions.push({ id: `dag${i}`, session_id: id, question_id: 'dq4', org_id: ORG_ID, turn_count: 6 + (i % 9), prompt_tokens: 9000 + i * 700, completion_tokens: 4000 + i * 300, created_at: iso(-50) });
+    t.exam_agent_sessions.push({ id: `dag${i}`, session_id: id, question_id: 'dq4', org_id: ORG_ID, turn_count: 6, prompt_tokens: 9000 + i * 700, completion_tokens: 4000 + i * 300, created_at: iso(-50) });
     if (!inProgress) t.exam_agent_artifacts.push({ id: `dar${i}`, org_id: ORG_ID, agent_id: `dag${i}`, sandbox_path: '/home/user/work/category_stats.csv', submitted: true });
   });
   // 초대 명단 — 응시한 18명 + 아직 접속하지 않은 2명 (감독 화면 '초대 인원 · 접속 현황', 수강생 관리)
@@ -131,10 +131,85 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
   const events = ['tab_switch', 'face_missing', 'tab_switch', 'multiple_faces', 'tab_switch'];
   events.forEach((e, i) => t.monitoring_events.push({ id: `dme${i}`, session_id: `ds${[4, 4, 9, 16, 2][i]}`, org_id: ORG_ID, event_type: e, detected_at: iso(-40 + i * 6), created_at: iso(-40 + i * 6), details: {}, question_number: [2, 2, 1, 3, 2][i] }));
 
+  // 채점 끝난 응시자 절반은 AI 심화 분석이 이미 만들어진 상태로 둔다(나머지는 '분석 만들기' 버튼 체험)
+  t.exam_sessions.filter(x => x.score_total != null).forEach((x, i) => {
+    if (i % 2 === 0) t.report_insights.push({ id: `dri${i}`, org_id: ORG_ID, session_id: x.id, payload: demoInsights(i), created_at: iso(-5) });
+  });
+
   if (mode === 'applicant') {
     t.exam_sessions.push({ id: APPLICANT_SESSION, exam_id: EXAM_ID, org_id: ORG_ID, applicant_id: APPLICANT_USER.id, status: 'in_progress', start_time: iso(0), created_at: iso(0) });
   }
   return t;
+}
+
+/** 체험용 심화 분석 — 실제 분석과 같은 모양. 과제(주문 데이터 정제·집계)의 장면을 짚는다 */
+function demoInsights(i: number) {
+  const careful = i % 3 !== 1;
+  return {
+    version: 1,
+    turn_count: 6,
+    turn_tags: [
+      { turn: 1, tags: careful ? ['explore', 'define'] : ['delegate'] },
+      { turn: 2, tags: ['instruct', 'decompose'] },
+      { turn: 3, tags: careful ? ['verify'] : ['instruct'] },
+      { turn: 4, tags: ['revise', 'judge'] },
+      { turn: 5, tags: ['verify'] },
+      { turn: 6, tags: ['synthesize'] },
+    ],
+    process_summary: careful
+      ? '바로 집계를 시키지 않고 데이터의 결측·통화기호 상태부터 확인하게 한 뒤 정제 규칙을 직접 정했다. 1차 집계 결과에서 취소 주문이 섞인 것을 찾아 다시 계산하게 했다.'
+      : '첫 지시에서 과제 전체를 그대로 맡겼고, 정제 규칙은 AI가 정한 것을 그대로 받아들였다. 후반에 배송일 결측 처리를 바로잡았다.',
+    key_moments: careful
+      ? [
+          { turn: 1, tag: 'explore', note: '집계 전에 열별 결측 수와 금액 표기 형식을 먼저 보여 달라고 했다' },
+          { turn: 3, tag: 'verify', note: '카테고리 합계가 전체 매출과 맞는지 검산을 요구했다' },
+          { turn: 4, tag: 'revise', note: '취소 주문이 합계에 들어간 것을 짚어 완료 주문만 다시 집계하게 했다' },
+        ]
+      : [
+          { turn: 1, tag: 'delegate', note: '"과제 다 해줘" — 기준 없이 전체를 맡겼다' },
+          { turn: 4, tag: 'revise', note: '배송일 결측을 0일로 처리한 것을 찾아 제외하게 했다' },
+        ],
+    strengths: careful
+      ? [
+          { text: '집계 전에 데이터 상태(결측·통화기호)부터 확인하는 순서가 분명했다', competency: '데이터 분석', turn: 1 },
+          { text: 'AI 결과를 그대로 쓰지 않고 합계 검산으로 오류를 찾아냈다', competency: '결과 검증', turn: 3 },
+        ]
+      : [{ text: '배송일 결측이 평균을 낮춘다는 점을 스스로 찾아 바로잡았다', competency: '결과 검증', turn: 4 }],
+    risks: careful
+      ? [{ text: '재구매율의 기준(기간·고객 식별)을 리포트에 밝히지 않았다', competency: '업무 적용', turn: null }]
+      : [
+          { text: '정제 규칙을 AI가 정한 그대로 받아들여 근거를 설명하지 못한다', competency: '문제 정의', turn: 1 },
+          { text: '재구매율 계산에서 취소 주문 포함 여부를 확인하지 않았다', competency: '결과 검증', turn: 5 },
+        ],
+    interview_questions: [
+      {
+        question: careful
+          ? '4번째 지시에서 취소 주문이 합계에 섞인 것을 어떻게 알아채셨나요?'
+          : '첫 지시에서 과제 전체를 맡기셨는데, AI가 정한 정제 규칙 중 직접 확인한 것은 무엇인가요?',
+        intent: 'AI 결과를 의심하고 확인하는 습관이 우연인지 방법인지',
+        evidence: careful ? '턴 3~4: 합계 검산 요구 후 완료 주문만 재집계 지시' : '턴 1: "과제 다 해줘" 지시, 이후 정제 규칙 언급 없음',
+        competency: '결과 검증',
+        listen_for: ['검산 기준(전체 합계·건수)을 구체적으로 말함', '다른 과제에도 쓰는 확인 절차가 있음'],
+        follow_up: '그 확인을 하지 않았다면 보고서의 어떤 숫자가 틀렸을까요?',
+      },
+      {
+        question: '재구매 고객 비율 34.7%는 어떤 기준으로 계산하셨나요? 기간과 고객 구분 기준을 설명해 주세요.',
+        intent: '지표 정의를 스스로 세우고 설명할 수 있는지',
+        evidence: '제출한 summary.md: 산출 기준 없이 비율만 기재',
+        competency: '업무 적용',
+        listen_for: ['customer_id 기준 2회 이상 구매라는 정의', '취소 주문 제외 여부를 언급'],
+        follow_up: '기준을 "최근 90일"로 바꾸면 결과가 어떻게 달라질 것 같나요?',
+      },
+      {
+        question: '금액에 섞인 "₩"과 쉼표를 처리한 방법을 AI가 정했나요, 직접 정했나요?',
+        intent: '정제 규칙의 결정 주체와 근거',
+        evidence: careful ? '턴 1~2: 결측·표기 형식 확인 후 정제 규칙 지시' : '턴 2: AI가 제안한 변환 방식을 그대로 수용',
+        competency: '문제 정의',
+        listen_for: ['변환 실패 행을 따로 확인함', '규칙을 리포트에 남김'],
+        follow_up: '변환에 실패한 행이 있었다면 어떻게 처리하셨을까요?',
+      },
+    ],
+  };
 }
 
 const rpc: Record<string, RpcHandler> = {
@@ -190,6 +265,15 @@ export function demoBackend(mode: 'applicant' | 'admin', realInvoke: (name: stri
     functions: {
       'exam-agent': agentEmulator(realInvoke),
       'ai-grade': () => { throw new Error('체험 화면에서는 AI 채점을 실행하지 않습니다. 채점 결과는 예시 데이터입니다.'); },
+      // 심화 분석 — 실제로는 AI 가 20~40초 걸려 만든다. 체험은 예시를 잠깐 뒤에 돌려준다
+      'report-insights': async (body: any, db: Tables) => {
+        await new Promise(r => setTimeout(r, 1200));
+        const idx = Number(String(body.session_id).replace(/\D/g, '')) || 0;
+        const payload = demoInsights(idx);
+        const created_at = new Date().toISOString();
+        db.report_insights = [...db.report_insights.filter(r => r.session_id !== body.session_id), { id: `dri-new-${idx}`, org_id: ORG_ID, session_id: body.session_id, payload, created_at }];
+        return { insights: payload, created_at, cached: false };
+      },
     } as Record<string, FnHandler>,
   };
 }
