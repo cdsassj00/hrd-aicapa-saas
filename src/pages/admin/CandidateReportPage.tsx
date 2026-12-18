@@ -6,6 +6,8 @@ import { ArrowLeft, Printer, MessageSquare, FileCheck2, ShieldCheck, TrendingUp,
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { ScoreBar, PassChip, SCORE_COLOR, SCORE_COLOR_SOFT } from '@/components/report/ReportParts';
 import { ALERT_EVENT_LABEL_MAP } from '@/lib/alertEventTypes';
+import { InsightsGenerateCard, InsightsMeta, InterviewGuide, EvidenceNotes, ProcessProfile, CompetencyJudgments } from '@/components/report/ReportInsightsPanel';
+import type { ReportInsights } from '../../../supabase/functions/_shared/reportInsights';
 import {
   competencyScores, cohortStats, strengthsAndGaps, questionTitle,
   type CompetencyInfo, type QuestionCompetency, type ReportQuestion,
@@ -28,6 +30,7 @@ interface ReportData {
   cohort: number[]; events: Record<string, number>;
   agent: { turns: number; tokens: number; artifacts: number } | null;
   orgName: string;
+  insights: { payload: ReportInsights; created_at: string } | null;
 }
 
 const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-');
@@ -38,6 +41,29 @@ export default function CandidateReportPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => { if (sessionId) load(sessionId).then(setData).catch(e => setError(String(e?.message ?? e))); }, [sessionId]);
+
+  // AI 심화 분석(면접 질문·사고 과정) — 저장본이 있으면 load 가 함께 읽고, 없으면 버튼으로 만든다
+  const [insBusy, setInsBusy] = useState(false);
+  const [insError, setInsError] = useState<string | null>(null);
+  const generateInsights = async (refresh: boolean) => {
+    if (!sessionId) return;
+    setInsBusy(true);
+    setInsError(null);
+    try {
+      const { data: res, error: err } = await supabase.functions.invoke('report-insights', { body: { session_id: sessionId, refresh } });
+      const r = (res ?? {}) as { insights?: ReportInsights; created_at?: string; error?: string };
+      if (err || !r.insights) {
+        let msg = r.error;
+        try { msg = msg ?? (await (err as { context?: Response })?.context?.json())?.error; } catch { /* 본문 없음 */ }
+        throw new Error(msg || err?.message || '분석을 만들지 못했습니다.');
+      }
+      setData(d => (d ? { ...d, insights: { payload: r.insights!, created_at: r.created_at ?? new Date().toISOString() } } : d));
+    } catch (e) {
+      setInsError(e instanceof Error ? e.message : '분석을 만들지 못했습니다.');
+    } finally {
+      setInsBusy(false);
+    }
+  };
 
   const computed = useMemo(() => {
     if (!data) return null;
@@ -146,11 +172,27 @@ export default function CandidateReportPage() {
                   <Callout tone="gap" title="보완이 필요한 역량" items={sg.gaps.map(s => `${s.name} ${s.percent}%`)} />
                 </div>
               )}
+              {data.insights && <CompetencyJudgments judgments={data.insights.payload.competency_judgments} />}
+              {data.insights && <EvidenceNotes strengths={data.insights.payload.strengths} risks={data.insights.payload.risks} />}
             </section>
 
-            {/* 03 응시 과정 */}
-            <section className="break-inside-avoid">
-              <SectionTitle no="03" title="응시 과정" />
+            {/* 03 면접 질문 가이드 — 기록의 특정 장면을 근거로 한 응시자별 질문 */}
+            <section className={data.insights ? '' : 'print:hidden'}>
+              <SectionTitle no="03" title="구조화 면접 가이드" />
+              {data.insights ? (
+                <>
+                  <InsightsMeta createdAt={data.insights.created_at} busy={insBusy} onRefresh={() => void generateInsights(true)} />
+                  <InterviewGuide insights={data.insights.payload} />
+                  {insError && <p className="mt-2 text-[12px] text-destructive print:hidden">{insError}</p>}
+                </>
+              ) : (
+                <InsightsGenerateCard busy={insBusy} error={insError} onGenerate={() => void generateInsights(false)} />
+              )}
+            </section>
+
+            {/* 04 응시 과정 — 감독·AI 활용 숫자 + 사고 과정 프로필 */}
+            <section>
+              <SectionTitle no="04" title="응시 과정" />
               <div className="grid gap-3 sm:grid-cols-3">
                 <ProcessTile icon={MessageSquare} label="AI와 나눈 대화" value={data.agent ? `${data.agent.turns}회` : '–'} sub={data.agent ? `토큰 ${data.agent.tokens.toLocaleString()}` : '작업형 문항 없음'} />
                 <ProcessTile icon={FileCheck2} label="제출한 결과물" value={data.agent ? `${data.agent.artifacts}개` : '–'} sub="AI 작업 공간에서 만든 파일" />
@@ -164,11 +206,12 @@ export default function CandidateReportPage() {
                 </ul>
               )}
               {session.submit_reason && session.submit_reason !== 'manual' && <p className="mt-2 text-[11.5px] text-slate-500">제출 사유: {session.submit_reason}</p>}
+              {data.insights && <ProcessProfile insights={data.insights.payload} />}
             </section>
 
             {/* 04 문항별 */}
             <section className="break-inside-auto">
-              <SectionTitle no="04" title="문항별 결과" />
+              <SectionTitle no="05" title="문항별 결과" />
               <table className="w-full border-collapse text-[12.5px]" data-testid="report-questions">
                 <thead>
                   <tr className="border-b-2 border-slate-200 text-left text-[11.5px] text-slate-500">
@@ -319,7 +362,7 @@ async function load(sessionId: string): Promise<ReportData> {
   if (error || !session) throw new Error(error?.message ?? '세션을 찾을 수 없습니다');
   const exam = (session as any).exams;
 
-  const [eqsR, ansR, profR, memR, emailR, cohortR, evR, agR, artR, orgR, glR] = await Promise.all([
+  const [eqsR, ansR, profR, memR, emailR, cohortR, evR, agR, artR, orgR, glR, insR] = await Promise.all([
     supabase.from('exam_questions').select('question_id, order_num, points_override').eq('exam_id', exam.id).order('order_num'),
     supabase.from('answers').select('question_id, score, feedback, content, file_url, file_paths, slot_values').eq('session_id', sessionId),
     supabase.from('profiles').select('name').eq('id', session.applicant_id).maybeSingle(),
@@ -331,6 +374,8 @@ async function load(sessionId: string): Promise<ReportData> {
     supabase.from('exam_agent_artifacts').select('id, exam_agent_sessions!inner(session_id)').eq('exam_agent_sessions.session_id', sessionId).eq('submitted', true),
     supabase.from('organizations').select('name').eq('id', session.org_id).maybeSingle(),
     session.grade_level_id ? supabase.from('grade_levels').select('name, color').eq('id', session.grade_level_id).maybeSingle() : Promise.resolve({ data: null }),
+    // 0051 report_insights — 타입 생성 전이라 any 로 읽는다
+    (supabase as any).from('report_insights').select('payload, created_at').eq('session_id', sessionId).maybeSingle(),
   ]);
 
   const eqs = eqsR.data ?? [];
@@ -384,5 +429,7 @@ async function load(sessionId: string): Promise<ReportData> {
     rows, comps, links,
     cohort: (cohortR.data ?? []).map(s => Number(s.score_total)),
     events, agent, orgName: orgR.data?.name ?? '',
+    // 옛 형식(v1) 저장본은 화면 구조가 달라 없는 것으로 보고 다시 만들게 한다
+    insights: insR?.data && (insR.data.payload as ReportInsights)?.version === 2 ? { payload: insR.data.payload as ReportInsights, created_at: insR.data.created_at } : null,
   };
 }
