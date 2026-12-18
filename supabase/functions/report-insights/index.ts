@@ -10,8 +10,11 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AiPaymentRequiredError, AiRateLimitError, chatCompletion } from "../_shared/ai.ts";
 import { QUESTION_SELECT, toLegacyQuestion } from "../_shared/questionShape.ts";
-import { type AgentEvent, summarizeEvents } from "../_shared/workGrading.ts";
-import { buildInsightMessages, type InsightItem, parseInsights, userTurns } from "../_shared/reportInsights.ts";
+import { type AgentEvent, isTextArtifact, summarizeEvents } from "../_shared/workGrading.ts";
+import { slotFileName, slotFilePaths } from "../_shared/artifactPreview.ts";
+import {
+  buildInsightMessages, type DeliverableFile, type InsightItem, parseInsights, userTurns,
+} from "../_shared/reportInsights.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -26,6 +29,8 @@ const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 
 const SUBMITTED = new Set(["submitted", "passed", "failed"]);
+const MAX_FILE_BYTES = 200_000; // 결과물 파일 하나에서 읽는 최대 크기
+const MAX_FILES = 6;
 // deno-lint-ignore no-explicit-any
 type Row = any;
 
@@ -71,7 +76,7 @@ serve(async (req) => {
     const [{ data: exam }, { data: eqs }, { data: answers }, { data: agents }] = await Promise.all([
       db.from("exams").select("title").eq("id", session.exam_id).maybeSingle(),
       db.from("exam_questions").select("question_id, order_num, points_override").eq("exam_id", session.exam_id).order("order_num"),
-      db.from("answers").select("question_id, score, feedback, content").eq("session_id", sessionId),
+      db.from("answers").select("question_id, score, feedback, content, slot_values").eq("session_id", sessionId),
       db.from("exam_agent_sessions").select("id").eq("session_id", sessionId),
     ]);
     const qIds = (eqs ?? []).map((e: Row) => e.question_id);
@@ -99,24 +104,43 @@ serve(async (req) => {
         points: Number(e.points_override ?? q.max_score ?? 0),
         competencies: (links ?? []).filter((l: Row) => l.question_id === e.question_id).map((l: Row) => compName.get(l.competency_id)).filter(Boolean),
         feedback: a?.feedback ?? null,
-        answerExcerpt: a?.content ? String(a.content) : null,
+        answerText: [a?.content, a?.slot_values && Object.keys(a.slot_values).length ? JSON.stringify(a.slot_values) : ""]
+          .filter((x) => x && String(x).trim()).join("\n") || null,
         traps: planted ? JSON.stringify(planted) : null,
       };
     });
 
+    // 결과물: AI 작업 공간에서 제출한 파일 + 제출 칸에 올린 파일(텍스트 계열만 본문을 읽는다)
     let events: AgentEvent[] = [];
+    const deliverables: DeliverableFile[] = [];
+    const readText = async (storagePath: string | null, name: string) => {
+      if (!storagePath || deliverables.length >= MAX_FILES || !isTextArtifact(name)) return;
+      const { data: blob } = await db.storage.from("answer-files").download(storagePath);
+      if (blob && blob.size <= MAX_FILE_BYTES) deliverables.push({ name, text: await blob.text() });
+    };
     const agentIds = (agents ?? []).map((a: Row) => a.id);
     if (agentIds.length) {
-      const { data: ev } = await db.from("exam_agent_events").select("seq, role, kind, content")
-        .in("agent_id", agentIds).order("seq", { ascending: true }).limit(800);
+      const [{ data: ev }, { data: af }] = await Promise.all([
+        db.from("exam_agent_events").select("seq, role, kind, content")
+          .in("agent_id", agentIds).order("seq", { ascending: true }).limit(800),
+        db.from("exam_agent_artifacts").select("sandbox_path, storage_path")
+          .in("agent_id", agentIds).eq("submitted", true).limit(MAX_FILES),
+      ]);
       events = (ev ?? []) as AgentEvent[];
+      for (const f of af ?? []) {
+        const path = String(f.storage_path ?? f.sandbox_path ?? "");
+        await readText(f.storage_path ?? null, path.split("/").pop() ?? path);
+      }
+    }
+    for (const a of answers ?? []) {
+      for (const sp of slotFilePaths(a.slot_values, sessionId)) await readText(sp, slotFileName(sp));
     }
     const turns = userTurns(events);
 
     let insights;
     try {
       const raw = await chatCompletion({
-        messages: buildInsightMessages({ examTitle: exam?.title ?? "", items, turns, transcript: summarizeEvents(events, 24_000) }),
+        messages: buildInsightMessages({ examTitle: exam?.title ?? "", items, deliverables, turns, transcript: summarizeEvents(events, 20_000) }),
         jsonMode: true,
       });
       insights = parseInsights(raw, turns.length);

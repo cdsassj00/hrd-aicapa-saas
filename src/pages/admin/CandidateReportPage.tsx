@@ -6,7 +6,7 @@ import { ArrowLeft, Printer, MessageSquare, FileCheck2, ShieldCheck, TrendingUp,
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
 import { ScoreBar, PassChip, SCORE_COLOR, SCORE_COLOR_SOFT } from '@/components/report/ReportParts';
 import { ALERT_EVENT_LABEL_MAP } from '@/lib/alertEventTypes';
-import { InsightsGenerateCard, InsightsMeta, InterviewGuide, EvidenceNotes, ProcessProfile } from '@/components/report/ReportInsightsPanel';
+import { InsightsGenerateCard, InsightsMeta, InterviewGuide, EvidenceNotes, ProcessProfile, CompetencyJudgments } from '@/components/report/ReportInsightsPanel';
 import type { ReportInsights } from '../../../supabase/functions/_shared/reportInsights';
 import {
   competencyScores, cohortStats, strengthsAndGaps, questionTitle,
@@ -172,12 +172,13 @@ export default function CandidateReportPage() {
                   <Callout tone="gap" title="보완이 필요한 역량" items={sg.gaps.map(s => `${s.name} ${s.percent}%`)} />
                 </div>
               )}
+              {data.insights && <CompetencyJudgments judgments={data.insights.payload.competency_judgments} />}
               {data.insights && <EvidenceNotes strengths={data.insights.payload.strengths} risks={data.insights.payload.risks} />}
             </section>
 
             {/* 03 면접 질문 가이드 — 기록의 특정 장면을 근거로 한 응시자별 질문 */}
             <section className={data.insights ? '' : 'print:hidden'}>
-              <SectionTitle no="03" title="면접 질문 가이드" />
+              <SectionTitle no="03" title="구조화 면접 가이드" />
               {data.insights ? (
                 <>
                   <InsightsMeta createdAt={data.insights.created_at} busy={insBusy} onRefresh={() => void generateInsights(true)} />
@@ -428,6 +429,7 @@ async function load(sessionId: string): Promise<ReportData> {
     rows, comps, links,
     cohort: (cohortR.data ?? []).map(s => Number(s.score_total)),
     events, agent, orgName: orgR.data?.name ?? '',
-    insights: insR?.data ? { payload: insR.data.payload as ReportInsights, created_at: insR.data.created_at } : null,
+    // 옛 형식(v1) 저장본은 화면 구조가 달라 없는 것으로 보고 다시 만들게 한다
+    insights: insR?.data && (insR.data.payload as ReportInsights)?.version === 2 ? { payload: insR.data.payload as ReportInsights, created_at: insR.data.created_at } : null,
   };
 }
