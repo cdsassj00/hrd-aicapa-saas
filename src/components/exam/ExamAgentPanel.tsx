@@ -17,6 +17,7 @@ import { Bot, Loader2, Play, RefreshCw } from 'lucide-react';
 import AgentChatView, { type ChatMsg, type WorkFile } from './AgentChatView';
 import { ArtifactPreviewDialog, base64ToBytes, downloadBytes, usePreview } from './ArtifactPreview';
 import { taskFilesNotice } from '../../../supabase/functions/_shared/taskFiles';
+import { sharedWorkspaceNotice } from '../../../supabase/functions/_shared/workspaceShare';
 
 type Msg = ChatMsg;
 export type SandboxFile = WorkFile;
@@ -36,12 +37,13 @@ interface Props {
   onFilesChange?: (files: SandboxFile[]) => void;
 }
 
-function greeting(taskFiles: number): Msg {
+function greeting(taskFiles: number, shared = false): Msg {
   const notice = taskFilesNotice(taskFiles);
   return {
     role: 'assistant',
     text:
       '작업 공간이 열렸습니다. 무엇을 할지 말씀해 주시면 샌드박스에서 직접 실행합니다.' +
+      (shared ? `\n${sharedWorkspaceNotice()}` : '') +
       (notice ? `\n${notice}` : '') +
       '\n만든 결과물은 문항 아래 [제출] 칸에서 골라 제출합니다.',
   };
@@ -110,7 +112,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
       const data = await call({ action: 'start' });
       setAgentId(String(data.agent_id));
       setExpired(false);
-      setMsgs((m) => (m.length ? m : [greeting(Number(data.task_files ?? 0))]));
+      setMsgs((m) => (m.length ? m : [greeting(Number(data.task_files ?? 0), !!data.shared)]));
       const f = await call({ action: 'files' }).catch(() => null);
       if (f?.files) setFiles(f.files as SandboxFile[]);
     } catch (e) {
