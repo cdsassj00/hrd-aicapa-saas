@@ -165,6 +165,8 @@ function toWire(m: ToolChatMessage): Record<string, unknown> {
 export async function chatWithTools(opts: {
   messages: ToolChatMessage[];
   tools: ToolSpec[];
+  /** "none": 도구 정의는 보내되(이력의 도구 호출 형식 유지) 이번에는 글로만 답하게 한다 */
+  toolChoice?: "auto" | "none";
   model?: string;
   maxTokens?: number;
 }): Promise<ToolTurn> {
@@ -182,7 +184,7 @@ export async function chatWithTools(opts: {
       type: "function",
       function: { name: t.name, description: t.description, parameters: t.parameters },
     })),
-    tool_choice: "auto",
+    tool_choice: opts.toolChoice ?? "auto",
     ...(opts.maxTokens !== undefined ? { [tokenParam]: opts.maxTokens } : {}),
   });
 
