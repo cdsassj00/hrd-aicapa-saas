@@ -28,6 +28,9 @@ import {
 } from "../_shared/taskFiles.ts";
 import { bytesToBase64, mimeOf, previewAllowed } from "../_shared/artifactPreview.ts";
 import { relativeWorkPath, submittedStorageKey } from "../_shared/submittedFiles.ts";
+import {
+  canDisposeSandbox, mergeTaskFiles, sharedSandboxCandidates, workspaceGroupOf, type WorkspaceRow,
+} from "../_shared/workspaceShare.ts";
 
 const DOWNLOAD_MAX_BYTES = 10 * 1024 * 1024;
 import { listTools, type McpServerConfig, type McpTool } from "../_shared/mcp.ts";
@@ -201,7 +204,8 @@ Deno.serve(async (req) => {
         try {
           sandbox = await connectSandbox(agent.sandbox_id);
           await sandbox.touch();
-          return json({ agent_id: agent.id, reused: true, task_files: readTaskFiles(agent.env_snapshot).length });
+          const snap = (agent.env_snapshot ?? {}) as { shared_from?: unknown };
+          return json({ agent_id: agent.id, reused: true, shared: !!snap.shared_from, task_files: readTaskFiles(agent.env_snapshot).length });
         } catch {
           await service
             .from("exam_agent_sessions")
@@ -215,23 +219,64 @@ Deno.serve(async (req) => {
         .from("exams").select("agent_env").eq("id", session.exam_id).maybeSingle();
       const env = (exam?.agent_env ?? {}) as Record<string, unknown>;
 
-      sandbox = await createSandbox(
-        {
-          session_id: sessionId,
-          question_id: questionId ?? "",
-          org_id: String(session.org_id),
-        },
-        typeof env.egress === "string" ? env.egress : undefined,
-      );
+      // 문항 정보 — 픽스처 코드와 공유 작업 공간 묶음(answer_key.meta.workspace_group)
+      const { data: qrow } = questionId
+        ? await service.from("questions").select("code, answer_key").eq("id", questionId).maybeSingle()
+        : { data: null };
+      const group = workspaceGroupOf(qrow?.answer_key);
+
+      // 연속 과제: 같은 묶음의 앞 단계 작업 공간이 살아 있으면 그 샌드박스를 이어서 쓴다(_shared/workspaceShare.ts).
+      // 작업 공간 기록은 문항마다 따로 두므로 AI 대화·제출·채점은 문항별 그대로다.
+      let shareRows: WorkspaceRow[] = [];
+      let sharedFrom: WorkspaceRow | null = null;
+      if (group) {
+        type SibRow = {
+          id: string; question_id: string | null; sandbox_id: string | null; status: string | null;
+          last_active_at: string | null; env_snapshot: unknown;
+          // 다대일 관계라 실제로는 객체로 오지만 타입 추론은 배열로 본다 — 둘 다 받는다
+          questions: { answer_key: unknown } | { answer_key: unknown }[] | null;
+        };
+        const qOf = (r: SibRow) => (Array.isArray(r.questions) ? r.questions[0] : r.questions)?.answer_key;
+        const { data: sib } = await service
+          .from("exam_agent_sessions")
+          .select("id, question_id, sandbox_id, status, last_active_at, env_snapshot, questions(answer_key)")
+          .eq("session_id", sessionId);
+        shareRows = ((sib ?? []) as unknown as SibRow[]).map((r) => ({
+          id: r.id, question_id: r.question_id, sandbox_id: r.sandbox_id, status: r.status,
+          last_active_at: r.last_active_at, group: workspaceGroupOf(qOf(r)),
+          task_files: readTaskFiles(r.env_snapshot),
+        }));
+        for (const cand of sharedSandboxCandidates(shareRows, group, questionId)) {
+          try {
+            sandbox = await connectSandbox(cand.sandbox_id!);
+            await sandbox.touch();
+            sharedFrom = cand;
+            break;
+          } catch {
+            // 사라진 샌드박스 — 다음 후보로
+          }
+        }
+      }
+
+      if (!sandbox) {
+        sandbox = await createSandbox(
+          {
+            session_id: sessionId,
+            question_id: questionId ?? "",
+            org_id: String(session.org_id),
+            ...(group ? { workspace_group: group } : {}),
+          },
+          typeof env.egress === "string" ? env.egress : undefined,
+        );
+      }
 
       // 실습 데이터. 문항 상당수는 "파일이 주어집니다"가 전제이고, 그 파일이
       // 없으면 문항을 풀 수가 없다. 샌드박스 안에서 바로 생성한다(Storage 경유
       // 없음) — supabase/fixtures/fixtures.py 참고.
       let fixtureLog = "";
+      const docTaskFiles: TaskFile[] = [];
       if (questionId) {
-        const { data: q } = await service
-          .from("questions").select("code").eq("id", questionId).maybeSingle();
-        const code = q?.code ?? null;
+        const code = qrow?.code ?? null;
         if (hasFixture(code)) {
           const r = await writeFixtures(sandbox, String(code), async (n) => {
             const { data } = await service
@@ -252,6 +297,8 @@ Deno.serve(async (req) => {
         for (const d of docs ?? []) {
           try {
             await sandbox.writeFile(String(d.path), String(d.content));
+            const enc = new TextEncoder().encode(String(d.content));
+            docTaskFiles.push({ path: resolveWorkPath(String(d.path)), bytes: enc.byteLength, sha256: await sha256Hex(enc) });
           } catch (e) {
             console.error("[exam-agent] doc fixture write failed", d.path, e);
           }
@@ -263,15 +310,21 @@ Deno.serve(async (req) => {
 
       // 시스템이 넣어 준 과제 자료를 찍어 둔다. 응시자 화면에서 "과제 자료"로 구분하고,
       // 받은 자료를 그대로 제출하는 것을 막는 근거다(_shared/taskFiles.ts).
-      const task_files: TaskFile[] = [];
-      try {
-        for (const f of await sandbox.listFiles()) {
-          if (f.isDir) continue;
-          const b = await sandbox.downloadFile(f.path);
-          task_files.push({ path: f.path, bytes: b.byteLength, sha256: await sha256Hex(b) });
+      // 이어 쓰는 작업 공간에는 응시자가 앞 단계에서 만든 파일이 섞여 있으므로 폴더를 훑지 않고,
+      // 같은 묶음 문항들이 넣어 준 자료만 합친다.
+      let task_files: TaskFile[] = [];
+      if (sharedFrom) {
+        task_files = mergeTaskFiles(...shareRows.filter((r) => r.group === group).map((r) => r.task_files), docTaskFiles);
+      } else {
+        try {
+          for (const f of await sandbox.listFiles()) {
+            if (f.isDir) continue;
+            const b = await sandbox.downloadFile(f.path);
+            task_files.push({ path: f.path, bytes: b.byteLength, sha256: await sha256Hex(b) });
+          }
+        } catch (e) {
+          console.error("[exam-agent] task file snapshot failed", e);
         }
-      } catch (e) {
-        console.error("[exam-agent] task file snapshot failed", e);
       }
 
       // 이 작업 공간이 실제로 어떤 환경에서 열렸는지. 채점·이의제기 때 근거다.
@@ -285,6 +338,8 @@ Deno.serve(async (req) => {
         mcp_tools: loaded.tools.map((t) => t.exposedName),
         template: Deno.env.get("E2B_TEMPLATE") ? "custom" : "base",
         task_files,
+        workspace_group: group,
+        shared_from: sharedFrom?.id ?? null,
         at: new Date().toISOString(),
       };
 
@@ -299,7 +354,7 @@ Deno.serve(async (req) => {
           .eq("id", agent.id);
         if (error) throw error;
         await snapshotEnv(service, agent.id, service_env);
-        return json({ agent_id: agent.id, reused: false, fixture: fixtureLog || null, task_files: task_files.length });
+        return json({ agent_id: agent.id, reused: false, shared: !!sharedFrom, fixture: fixtureLog || null, task_files: task_files.length });
       }
 
       const { data: created, error } = await service
@@ -315,7 +370,7 @@ Deno.serve(async (req) => {
         .single();
       if (error || !created) throw error ?? new Error("작업 공간 생성 실패");
       await snapshotEnv(service, created.id, service_env);
-      return json({ agent_id: created.id, reused: false, fixture: fixtureLog || null, task_files: task_files.length });
+      return json({ agent_id: created.id, reused: false, shared: !!sharedFrom, fixture: fixtureLog || null, task_files: task_files.length });
     }
 
     // start 외의 동작은 모두 기존 작업 공간이 있어야 한다.
@@ -324,11 +379,16 @@ Deno.serve(async (req) => {
     if (!agent.sandbox_id) return json({ error: "샌드박스가 준비되지 않았습니다." }, 409);
 
     if (action === "close") {
-      try {
-        sandbox = await connectSandbox(agent.sandbox_id);
-        await sandbox.dispose();
-      } catch {
-        // 이미 사라진 샌드박스는 성공으로 본다
+      // 연속 과제에서 같은 샌드박스를 쓰는 다른 단계가 살아 있으면 샌드박스는 그대로 두고 이 기록만 닫는다
+      const { data: same } = await service
+        .from("exam_agent_sessions").select("id, sandbox_id, status").eq("sandbox_id", agent.sandbox_id);
+      if (canDisposeSandbox(agent.sandbox_id, same ?? [], agent.id)) {
+        try {
+          sandbox = await connectSandbox(agent.sandbox_id);
+          await sandbox.dispose();
+        } catch {
+          // 이미 사라진 샌드박스는 성공으로 본다
+        }
       }
       sandbox = null;
       await service

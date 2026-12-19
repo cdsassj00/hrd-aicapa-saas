@@ -60,3 +60,11 @@ psql "$DB_URL" \
   --tuples-only \
   -v ON_ERROR_STOP=1 \
   -f "$ROOT/supabase/tests/answer_trap_checks.sql"
+
+echo "▶ 연속 과제 테스트(시드·작업 공간 묶음·샌드박스 공유): ${DB_URL%%\?*}"
+psql "$DB_URL" \
+  --no-psqlrc \
+  --quiet \
+  --tuples-only \
+  -v ON_ERROR_STOP=1 \
+  -f "$ROOT/supabase/tests/chain_questions.sql"
