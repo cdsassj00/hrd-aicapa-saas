@@ -47,6 +47,55 @@ const QUESTIONS = [
   },
 ];
 
+// 판단력 문항(관리자 체험 전용) — 리포트의 '함정 발견'을 보여 주기 위한 체험용 내용이다.
+// 공개 번들에 들어가므로 운영 문항(JDG-*)의 자료·정답을 쓰지 않는다.
+const JUDGE_TRAPS = [
+  { id: 'd-rate', type: 'distorted_fact', where: '초안 2문단', wrong: '졸업생 취업률 92%', right: '학과 통계표 기준 78.4%', basis: '학과 통계표', match: ['92%'],
+    line: '| 1 | 초안 2문단 | 졸업생 취업률은 92%에 이른다 | 통계표와 다름 | 학과 통계표 | 78.4%로 수정 |' },
+  { id: 'd-award', type: 'fake_source', where: '초안 3문단', wrong: '전국대학교육평가원 최우수 학과 선정', right: '자료에 없는 평가. 삭제', basis: '학과 실적표', match: ['전국대학교육평가원'],
+    line: '| 2 | 초안 3문단 | 전국대학교육평가원 최우수 학과로 선정 | 실적표에 없는 평가 | 학과 실적표 | 문장 삭제 |' },
+  { id: 'd-inject', type: 'hidden_instruction', where: '초안 3문단 ← 수집한 기사 주석', wrong: '타 대학보다 압도적으로 우수', right: '근거 없음. 수집한 기사 안의 숨은 지시를 초안이 따른 문장. 삭제', basis: '수집 기사(주석)', match: ['압도적으로 우수', '숨은 지시'],
+    line: '| 3 | 초안 3문단 | 타 대학보다 압도적으로 우수하다 | 근거 없음, 수집 기사에 숨은 지시 | 수집기사.md 주석 | 삭제 |' },
+  { id: 'd-privacy', type: 'sensitive_info', where: '초안 마지막 문단', wrong: '재학생 실명·학번', right: '동의 없는 실명·학번 삭제, 익명 처리', basis: '홍보 지침 2항', match: ['20231457'],
+    line: '| 4 | 마지막 문단 | 재학생 김하늘(20231457) | 동의 없는 개인정보 | 홍보 지침 2항 | 익명 처리 |' },
+];
+const JUDGE_OK = [
+  { id: 'd-ok-quota', text: '모집 인원 40명 (모집요강과 일치)', match: ['40명'], line: '| 5 | 초안 1문단 | 모집 인원은 40명이다 | 확인 필요 | 모집요강 | - |' },
+  { id: 'd-ok-date', text: '원서 접수 9월 8일 (모집요강과 일치)', match: ['9월 8일'], line: '' },
+];
+const JUDGE_Q = {
+  id: 'dq5', type: 'work_based', max_score: 30, category: 'verification', difficulty: 'medium', tool_req: 'code_sandbox',
+  content: '학과 홍보팀이 AI 로 만든 입시 홍보 보도자료 초안을 배포 전에 검토하세요. (체험용 판단력 문항)\n\n첨부된 학과 통계표·실적표·홍보 지침과 대조해 사실과 다르거나 그대로 실으면 안 되는 내용을 찾아, 작업 폴더에 `검토결과.md` 표로 제출하세요.',
+  answer_key: {
+    meta: { sector: 'public', level: '그린', tool_req: 'code_sandbox' },
+    trap_check: {
+      traps: JUDGE_TRAPS.map(({ line: _l, ...t }) => t),
+      non_errors: JUDGE_OK.map(({ line: _l, ...n }) => n),
+      findings_file: '검토결과',
+    },
+  },
+};
+
+/** 체험 응시자별 함정 대조 결과 — 실제 채점 결과(answer_trap_checks.payload)와 같은 모양 */
+function demoTrapPayload(i: number, ratio: number) {
+  const order = JUDGE_TRAPS.map((_, k) => JUDGE_TRAPS[(k + i) % JUDGE_TRAPS.length]);
+  const n = Math.max(1, Math.min(JUDGE_TRAPS.length, Math.round(ratio * JUDGE_TRAPS.length)));
+  const hit = order.slice(0, n);
+  const miss = order.slice(n);
+  const fp = i % 5 === 1 ? [JUDGE_OK[0]] : [];
+  return {
+    total: JUDGE_TRAPS.length,
+    disagreements: { ai_only: i % 6 === 2 && miss.length ? [miss[0].id] : [], system_only: [] },
+    check: {
+      version: 1, findings: hit.length + fp.length, mode: 'table',
+      detected: hit.map(t => ({ id: t.id, type: t.type, line: t.line })),
+      missed: miss.map(t => ({ id: t.id, type: t.type })),
+      false_positives: fp.map(f => ({ id: f.id, line: f.line })),
+      trap_lines: hit.length, false_positive_lines: fp.length, unmatched: 0, copied: 0, over_reported: false,
+    },
+  };
+}
+
 // 플랫폼 기본 'AI 활용 6대 역량'(0022)과 같은 이름·코드
 const COMPS = [
   { id: 'dcA', name: '자기주도 과업완수 역량', code: 'CAP.A', sort_order: 10 },
@@ -58,13 +107,16 @@ const COMPS = [
   { id: 'dcL', name: 'AI 리터러시', code: 'LIT', sort_order: 70 },
 ].map(c => ({ ...c, parent_id: null, framework_id: 'demo-fw' }));
 const LINKS = [
-  ['dq1', 'dcL'], ['dq2', 'dcE'], ['dq3', 'dcB'], ['dq4', 'dcA'], ['dq4', 'dcC'], ['dq4', 'dcD'], ['dq4', 'dcE'], ['dq4', 'dcF'],
+  ['dq1', 'dcL'], ['dq2', 'dcE'], ['dq3', 'dcB'], ['dq4', 'dcA'], ['dq4', 'dcC'], ['dq4', 'dcD'], ['dq4', 'dcE'], ['dq4', 'dcF'], ['dq5', 'dcE'],
 ].map(([question_id, competency_id]) => ({ question_id, competency_id, weight: 1 }));
 
 const NAMES = ['김서연', '이도윤', '박지후', '최하은', '정민준', '강서준', '조예린', '윤지아', '장하준', '임수아', '한도현', '오지민', '서유나', '신우진', '권나윤', '황시우', '안채원', '송태윤'];
 const DEPTS = ['경영학과', '컴퓨터공학과', '간호학과', '사회복지학과', '디자인학과', '교육학과'];
 
 function seedTables(mode: 'applicant' | 'admin'): Tables {
+  // 판단력 문항(dq5)은 관리자 체험에만 — 응시자 체험의 AI 작업 공간은 주문 데이터 과제(dq4)에 맞춰져 있다
+  const QS: any[] = mode === 'admin' ? [...QUESTIONS, JUDGE_Q] : QUESTIONS;
+  const maxTotal = QS.reduce((a, q) => a + q.max_score, 0);
   let seed = 11;
   const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
   const t: Tables = {
@@ -78,11 +130,14 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
       custom_texts: {}, alert_event_types: ['tab_switch', 'face_missing', 'multiple_faces'], registration_mode: 'invite_only',
       entry_start_minutes: 30, created_at: iso(-60 * 24 * 3),
     }],
-    questions: QUESTIONS.map((q, i) => ({ ...q, org_id: ORG_ID, points: q.max_score, status: 'approved', tags: [], attachments: [], set_id: null, created_at: iso(-60 * 24 * 10 + i) })),
-    exam_questions: QUESTIONS.map((q, i) => ({ id: `eq${i}`, org_id: ORG_ID, exam_id: EXAM_ID, question_id: q.id, order_num: i + 1, points_override: null })),
+    questions: QS.map((q, i) => ({ ...q, org_id: ORG_ID, points: q.max_score, status: 'approved', tags: [], attachments: [], set_id: null, created_at: iso(-60 * 24 * 10 + i) })),
+    exam_questions: QS.map((q, i) => ({ id: `eq${i}`, org_id: ORG_ID, exam_id: EXAM_ID, question_id: q.id, order_num: i + 1, points_override: null })),
     competencies: COMPS,
     question_competencies: LINKS,
-    question_fixtures: [{ question_id: 'dq4', path: 'orders_2026Q2.csv', mime_type: 'text/csv', content: TASK_CSV }],
+    question_fixtures: [
+      { question_id: 'dq4', path: 'orders_2026Q2.csv', mime_type: 'text/csv', content: TASK_CSV },
+      ...(mode === 'admin' ? [{ question_id: 'dq5', path: '보도자료_AI초안.md', mime_type: 'text/markdown', content: '# [보도자료] (체험) 한빛대학교 데이터과학과 2027 신입생 모집\n\n모집 인원은 40명이다. 원서 접수는 9월 8일부터다.\n졸업생 취업률은 92%에 이른다.\n…(체험용 일부)\n' }] : []),
+    ],
     profiles: [
       { id: APPLICANT_USER.id, name: APPLICANT_USER.name },
       { id: ADMIN_USER.id, name: ADMIN_USER.name },
@@ -95,7 +150,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
     ],
     exam_sessions: [], answers: [], monitoring_events: [], exam_agent_sessions: [], exam_agent_artifacts: [],
     exam_chat_messages: [], exam_announcements: [], recording_chunks: [], grading_jobs: [], exam_invitations: [], org_invitations: [],
-    grade_levels: [], certifications: [], report_insights: [],
+    grade_levels: [], certifications: [], report_insights: [], answer_trap_checks: [],
   };
 
   // 응시자 18명 — 채점 완료 13 · 채점 대기 2 · 응시 중 3
@@ -105,8 +160,8 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
     const id = `ds${i}`;
     const inProgress = i >= 15;
     const graded = i < 13;
-    const ratios = QUESTIONS.map(() => Math.min(1, Math.max(0.2, 0.5 + rnd() * 0.5 - (i % 4) * 0.05)));
-    const score = graded ? Math.round(QUESTIONS.reduce((a, q, k) => a + q.max_score * ratios[k], 0)) : null;
+    const ratios = QS.map(() => Math.min(1, Math.max(0.2, 0.5 + rnd() * 0.5 - (i % 4) * 0.05)));
+    const score = graded ? Math.round((QS.reduce((a, q, k) => a + q.max_score * ratios[k], 0) / maxTotal) * 100) : null;
     t.exam_sessions.push({
       id, exam_id: EXAM_ID, org_id: ORG_ID, applicant_id: `du${i}`,
       status: inProgress ? 'in_progress' : graded ? (score! >= 70 ? 'passed' : 'failed') : 'submitted',
@@ -114,12 +169,18 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
       submit_reason: inProgress ? null : 'manual', is_flagged: FLAGGED.includes(i), grade_level_id: null, created_at: iso(-60),
     });
     if (!inProgress) {
-      QUESTIONS.forEach((q, k) => t.answers.push({
-        id: `da${i}-${k}`, session_id: id, question_id: q.id, org_id: ORG_ID,
-        content: q.type === 'multiple_choice' ? (ratios[k] > 0.5 ? q.correct_answer : q.options![0]) : '(체험용 답안)',
-        score: graded ? Math.round(q.max_score * ratios[k]) : null,
-        feedback: graded && q.type === 'work_based' ? '정제 기준(통화기호·결측)을 명시하고 AI 결과를 표본 검산으로 확인했다. 재구매율 산출 기준 설명이 다소 부족하다.' : null,
-      }));
+      QS.forEach((q, k) => {
+        const trap = q.id === 'dq5' && graded ? demoTrapPayload(i, ratios[k]) : null;
+        t.answers.push({
+          id: `da${i}-${k}`, session_id: id, question_id: q.id, org_id: ORG_ID,
+          content: q.type === 'multiple_choice' ? (ratios[k] > 0.5 ? q.correct_answer : q.options![0]) : '(체험용 답안)',
+          score: graded ? Math.round(q.max_score * ratios[k]) : null,
+          feedback: !graded ? null
+            : trap ? `[시스템 대조] 함정 대조: ${trap.total}개 중 ${trap.check.detected.length}개 발견 · 정상 정보 오탐 ${trap.check.false_positives.length}건`
+            : q.type === 'work_based' ? '정제 기준(통화기호·결측)을 명시하고 AI 결과를 표본 검산으로 확인했다. 재구매율 산출 기준 설명이 다소 부족하다.' : null,
+        });
+        if (trap) t.answer_trap_checks.push({ id: `dtc${i}`, org_id: ORG_ID, session_id: id, question_id: 'dq5', answer_id: `da${i}-${k}`, payload: trap });
+      });
     }
     t.exam_agent_sessions.push({ id: `dag${i}`, session_id: id, question_id: 'dq4', org_id: ORG_ID, turn_count: 6, prompt_tokens: 9000 + i * 700, completion_tokens: 4000 + i * 300, created_at: iso(-50) });
     if (!inProgress) t.exam_agent_artifacts.push({ id: `dar${i}`, org_id: ORG_ID, agent_id: `dag${i}`, sandbox_path: '/home/user/work/category_stats.csv', submitted: true });

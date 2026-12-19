@@ -7,6 +7,8 @@ import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Responsi
 import { ScoreBar, PassChip, SCORE_COLOR, SCORE_COLOR_SOFT } from '@/components/report/ReportParts';
 import { ALERT_EVENT_LABEL_MAP } from '@/lib/alertEventTypes';
 import { InsightsGenerateCard, InsightsMeta, InterviewGuide, EvidenceNotes, ProcessProfile, CompetencyJudgments } from '@/components/report/ReportInsightsPanel';
+import { TrapFindings } from '@/components/report/TrapFindings';
+import { buildTrapQuestion, type TrapPayload, type TrapQuestionReport } from '@/lib/trapReport';
 import type { ReportInsights } from '../../../supabase/functions/_shared/reportInsights';
 import {
   competencyScores, cohortStats, strengthsAndGaps, questionTitle,
@@ -31,6 +33,8 @@ interface ReportData {
   agent: { turns: number; tokens: number; artifacts: number } | null;
   orgName: string;
   insights: { payload: ReportInsights; created_at: string } | null;
+  /** 판단력 문항 함정 발견표(문항 순서). 판단력 문항이 없으면 빈 배열 */
+  traps: TrapQuestionReport[];
 }
 
 const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '-');
@@ -87,6 +91,9 @@ export default function CandidateReportPage() {
   const passed = my != null && my >= passScore;
   const eventTotal = Object.values(data.events).reduce((a, b) => a + b, 0);
   const affiliation = [data.member?.department, data.member?.position].filter(Boolean).join(' · ');
+  // 판단력 문항이 있는 회차만 '함정 발견' 절이 끼어든다 — 절 번호는 순서대로 다시 매긴다
+  const hasTraps = data.traps.length > 0;
+  const no = (n: number) => String(hasTraps && n >= 3 ? n + 1 : n).padStart(2, '0');
 
   return (
     <div className="min-h-screen bg-slate-100 print:bg-white">
@@ -122,7 +129,7 @@ export default function CandidateReportPage() {
           <div className="space-y-8 px-8 py-7 print:px-6">
             {/* 01 종합 */}
             <section data-testid="report-summary">
-              <SectionTitle no="01" title="종합 결과" />
+              <SectionTitle no={no(1)} title="종합 결과" />
               <div className="flex flex-wrap items-center gap-3">
                 {my != null ? <PassChip pass={passed} size="md" /> : <span className="text-[12.5px] text-amber-700">채점 전입니다</span>}
                 {data.gradeLevel && (
@@ -144,7 +151,7 @@ export default function CandidateReportPage() {
 
             {/* 02 역량 */}
             <section>
-              <SectionTitle no="02" title="역량 프로필" />
+              <SectionTitle no={no(2)} title="역량 프로필" />
               {comp.length === 0 ? (
                 <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-slate-500">이 회차 문항에 역량이 지정되지 않아 역량별 결과를 계산할 수 없습니다. (문제은행에서 문항별 역량을 지정하세요)</p>
               ) : (
@@ -185,15 +192,23 @@ export default function CandidateReportPage() {
               )}
             </section>
 
-            {/* 03 AI 활용 역량 면접 가이드 — 범용 질문 은행에서, 과정 판정에 따라 순서를 정한다 */}
+            {/* 판단력 — 심어 둔 함정을 찾았는가(정답 대조). 판단력 문항이 있는 회차만 */}
+            {hasTraps && (
+              <section>
+                <SectionTitle no="03" title="생성형 AI 판단력 — 함정 발견" />
+                <TrapFindings reports={data.traps} />
+              </section>
+            )}
+
+            {/* AI 활용 역량 면접 가이드 — 범용 질문 은행에서, 과정 판정에 따라 순서를 정한다 */}
             <section>
-              <SectionTitle no="03" title="AI 활용 역량 면접 가이드" />
+              <SectionTitle no={no(3)} title="AI 활용 역량 면접 가이드" />
               <InterviewGuide judgments={data.insights?.payload.competency_judgments ?? []} />
             </section>
 
-            {/* 04 응시 과정 — 감독·AI 활용 숫자 + 사고 과정 프로필 */}
+            {/* 응시 과정 — 감독·AI 활용 숫자 + 사고 과정 프로필 */}
             <section>
-              <SectionTitle no="04" title="응시 과정" />
+              <SectionTitle no={no(4)} title="응시 과정" />
               <div className="grid gap-3 sm:grid-cols-3">
                 <ProcessTile icon={MessageSquare} label="AI와 나눈 대화" value={data.agent ? `${data.agent.turns}회` : '–'} sub={data.agent ? `토큰 ${data.agent.tokens.toLocaleString()}` : '작업형 문항 없음'} />
                 <ProcessTile icon={FileCheck2} label="제출한 결과물" value={data.agent ? `${data.agent.artifacts}개` : '–'} sub="AI 작업 공간에서 만든 파일" />
@@ -210,9 +225,9 @@ export default function CandidateReportPage() {
               {data.insights && <ProcessProfile insights={data.insights.payload} />}
             </section>
 
-            {/* 04 문항별 */}
+            {/* 문항별 */}
             <section className="break-inside-auto">
-              <SectionTitle no="05" title="문항별 결과" />
+              <SectionTitle no={no(5)} title="문항별 결과" />
               <table className="w-full border-collapse text-[12.5px]" data-testid="report-questions">
                 <thead>
                   <tr className="border-b-2 border-slate-200 text-left text-[11.5px] text-slate-500">
@@ -378,11 +393,16 @@ async function load(sessionId: string): Promise<ReportData> {
     // 0051 report_insights — 타입 생성 전이라 any 로 읽는다
     (supabase as any).from('report_insights').select('payload, created_at').eq('session_id', sessionId).maybeSingle(),
   ]);
+  // 0052 판단력 문항 함정 대조 결과(평가자만 읽음). 표가 없거나 권한이 없으면 빈 목록
+  type TrapRowDb = { question_id: string; payload: TrapPayload };
+  type UntypedTable = { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => PromiseLike<{ data: TrapRowDb[] | null }> } } };
+  const trapR = await (supabase as unknown as UntypedTable).from('answer_trap_checks').select('question_id, payload').eq('session_id', sessionId);
+  const trapByQ = new Map<string, TrapPayload>((trapR?.data ?? []).map(t => [t.question_id, t.payload]));
 
   const eqs = eqsR.data ?? [];
   const qIds = eqs.map(e => e.question_id);
   const [qR, linkR] = await Promise.all([
-    qIds.length ? supabase.from('questions').select('id, content, type, points').in('id', qIds) : Promise.resolve({ data: [] as any[] }),
+    qIds.length ? supabase.from('questions').select('id, content, type, points, answer_key').in('id', qIds) : Promise.resolve({ data: [] as any[] }),
     qIds.length ? supabase.from('question_competencies').select('question_id, competency_id, weight').in('question_id', qIds) : Promise.resolve({ data: [] as any[] }),
   ]);
   const links = (linkR.data ?? []).map((l: any) => ({ ...l, weight: Number(l.weight ?? 1) }));
@@ -411,6 +431,10 @@ async function load(sessionId: string): Promise<ReportData> {
     };
   });
 
+  const traps = rows
+    .map(r => buildTrapQuestion({ id: r.id, order: r.order, title: r.title, answer_key: qById.get(r.id)?.answer_key }, trapByQ.get(r.id)))
+    .filter((t): t is TrapQuestionReport => t != null);
+
   const events: Record<string, number> = {};
   for (const ev of evR.data ?? []) events[ev.event_type] = (events[ev.event_type] ?? 0) + 1;
 
@@ -432,5 +456,6 @@ async function load(sessionId: string): Promise<ReportData> {
     events, agent, orgName: orgR.data?.name ?? '',
     // 옛 형식(v1) 저장본은 화면 구조가 달라 없는 것으로 보고 다시 만들게 한다
     insights: insR?.data && (insR.data.payload as ReportInsights)?.version === 2 ? { payload: insR.data.payload as ReportInsights, created_at: insR.data.created_at } : null,
+    traps,
   };
 }
