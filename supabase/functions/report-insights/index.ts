@@ -12,6 +12,7 @@ import { AiPaymentRequiredError, AiRateLimitError, chatCompletion } from "../_sh
 import { QUESTION_SELECT, toLegacyQuestion } from "../_shared/questionShape.ts";
 import { type AgentEvent, isTextArtifact, summarizeEvents } from "../_shared/workGrading.ts";
 import { slotFileName, slotFilePaths } from "../_shared/artifactPreview.ts";
+import { artifactLabel } from "../_shared/submittedFiles.ts";
 import {
   buildInsightMessages, type DeliverableFile, type InsightItem, parseInsights, userTurns,
 } from "../_shared/reportInsights.ts";
@@ -128,8 +129,7 @@ serve(async (req) => {
       ]);
       events = (ev ?? []) as AgentEvent[];
       for (const f of af ?? []) {
-        const path = String(f.storage_path ?? f.sandbox_path ?? "");
-        await readText(f.storage_path ?? null, path.split("/").pop() ?? path);
+        await readText(f.storage_path ?? null, artifactLabel(f.sandbox_path, f.storage_path));
       }
     }
     for (const a of answers ?? []) {

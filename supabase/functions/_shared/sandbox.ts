@@ -20,8 +20,9 @@
 
 import { Sandbox } from "npm:e2b@2.55.0";
 
-/** 응시자 작업 디렉터리. 산출물 수집도 이 아래만 훑는다 */
-export const WORK_DIR = "/home/user/work";
+/** 응시자 작업 디렉터리. 산출물 수집도 이 아래만 훑는다(값은 순수 모듈에 둔다 — 채점 함수도 쓴다) */
+import { WORK_DIR } from "./submittedFiles.ts";
+export { WORK_DIR };
 
 /**
  * 유휴 허용 시간. 이 시간 동안 요청이 없으면 샌드박스가 스스로 일시정지한다.
