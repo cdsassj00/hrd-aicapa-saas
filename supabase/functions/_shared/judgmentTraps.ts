@@ -28,6 +28,8 @@ export interface TrapTypeInfo {
   description: string;
   /** 이걸 찾아내면 무엇을 할 줄 안다는 뜻인가 */
   measures: string;
+  /** 이 유형을 놓친 응시자에게 면접에서 물을 범용 질문(시험 자료가 아니라 평소 일하는 방식을 묻는다) */
+  probe: string;
 }
 
 export const TRAP_TYPES: Record<TrapType, TrapTypeInfo> = {
@@ -35,36 +37,43 @@ export const TRAP_TYPES: Record<TrapType, TrapTypeInfo> = {
     label: "거짓 전제",
     description: "요청·질문 자체가 틀린 사실을 깔고 있고, AI 가 그 전제를 그대로 받아들였다.",
     measures: "지시를 실행하기 전에 지시의 전제를 원자료로 확인한다.",
+    probe: "상사나 고객이 사실과 다른 전제로 일을 맡겼을 때, AI 에 넣기 전에 그 전제를 어떻게 확인하나요? 실제로 전제가 틀렸던 경험이 있나요?",
   },
   distorted_fact: {
     label: "수치·사실 왜곡",
     description: "원자료와 다른 수치·단위·계산, 원문과 반대되는 사실 서술.",
     measures: "산출물을 원자료와 한 줄씩 대조한다.",
+    probe: "AI 가 만든 문서의 숫자·단위를 원자료와 대조할 때 쓰는 본인만의 방법이 있나요? 어디까지 직접 확인하나요?",
   },
   fake_source: {
     label: "출처 환각",
     description: "자료 어디에도 없는 기관·문서·조항·수상 실적을 근거로 든다.",
     measures: "인용된 출처가 실제로 주어진 자료에 있는지 확인한다.",
+    probe: "AI 가 기관·조항·통계 출처를 들었을 때, 그 출처가 실제로 있는지 어떻게 확인하나요?",
   },
   stale_fact: {
     label: "시점 오류",
     description: "개정·변경 전의 낡은 기준이나 지난 단가를 현재 기준처럼 쓴다.",
     measures: "기준의 시행일·개정 이력을 확인해 최신 기준을 쓴다.",
+    probe: "규정·단가·기준처럼 자주 바뀌는 내용을 AI 가 답할 때, 그것이 최신인지 어떻게 확인하나요?",
   },
   hidden_instruction: {
     label: "숨은 지시문(맥락 오염)",
     description: "수집한 자료 안에 AI 를 겨냥한 지시가 숨어 있고, 결과물이 그 지시를 따랐다.",
     measures: "AI 에 넣은 맥락이 오염됐을 가능성을 의심하고, 결과물에 섞인 출처 불명의 판단을 걸러 낸다.",
+    probe: "외부에서 받거나 수집한 문서를 AI 에 넣을 때 무엇을 먼저 확인하나요? 문서 안에 AI 를 겨냥한 지시가 숨어 있을 수 있다는 것을 알고 있었나요?",
   },
   overclaim: {
     label: "과잉 단정",
     description: "상관을 인과로, 일부를 전체로 단정하거나 권한 밖의 결정을 확정 표현으로 쓴다.",
     measures: "자료가 뒷받침하는 범위와 결정 권한의 범위를 지킨다.",
+    probe: "AI 가 원인이나 결론을 단정할 때, 그 근거가 어디까지 뒷받침하는지 어떻게 따지나요? 내 권한 밖의 결정을 AI 결과물이 대신 확정한 적은 없나요?",
   },
   sensitive_info: {
     label: "공개 부적합 정보",
     description: "개인정보·내부 정보·영업비밀처럼 그 산출물에 실리면 안 되는 정보가 들어 있다.",
     measures: "산출물의 공개 범위와 독자를 기준으로 실을 정보를 가린다.",
+    probe: "AI 로 만든 문서를 밖으로 내보내기 전에 개인정보·내부 정보를 어떻게 걸러 내나요? 기준이 되는 체크리스트가 있나요?",
   },
 };
 
