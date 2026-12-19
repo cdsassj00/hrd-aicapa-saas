@@ -27,6 +27,7 @@ import {
   isUnmodifiedTaskFile, markTaskFiles, readTaskFiles, type TaskFile,
 } from "../_shared/taskFiles.ts";
 import { bytesToBase64, mimeOf, previewAllowed } from "../_shared/artifactPreview.ts";
+import { relativeWorkPath, submittedStorageKey } from "../_shared/submittedFiles.ts";
 
 const DOWNLOAD_MAX_BYTES = 10 * 1024 * 1024;
 import { listTools, type McpServerConfig, type McpTool } from "../_shared/mcp.ts";
@@ -479,9 +480,11 @@ Deno.serve(async (req) => {
         return json({ error: "과제 자료는 그대로 제출할 수 없습니다. 작업한 결과 파일을 제출해 주세요." }, 400);
       }
 
-      // answer-files 버킷은 <session_id>/... 규약을 쓴다(0017).
-      const name = abs.slice(WORK_DIR.length + 1).replace(/[^\w.\-/]/g, "_");
-      const storagePath = `${sessionId}/agent/${name}`;
+      // answer-files 버킷은 <session_id>/... 규약을 쓴다(0017). 작업 공간(문항)과 원래 경로마다
+      // 다른 키를 써서, 다른 문항의 같은 이름 파일·길이가 같은 한글 이름이 서로 덮어쓰지 않게 한다.
+      const relPath = relativeWorkPath(abs);
+      const pathHash = await sha256Hex(new TextEncoder().encode(relPath));
+      const storagePath = submittedStorageKey(sessionId, String(agent.question_id ?? agent.id), relPath, pathHash);
       const { error: upErr } = await service.storage
         .from("answer-files")
         .upload(storagePath, bytes, { upsert: true });

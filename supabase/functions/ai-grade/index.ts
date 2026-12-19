@@ -9,6 +9,7 @@ import {
 import {
   isVisionImage, slotFileName, slotFilePaths, toDataUrl, VISION_MAX_BYTES, VISION_MAX_IMAGES,
 } from "../_shared/artifactPreview.ts";
+import { artifactLabel } from "../_shared/submittedFiles.ts";
 import {
   checkTraps, parseTrapReview, pickFindingsText, readTrapKey, reviewDisagreements, type TrapCheck, trapFeedback, trapSlotScores,
 } from "../_shared/judgmentTraps.ts";
@@ -100,8 +101,7 @@ async function gradeWorkAnswer(
     ]);
     events = (ev ?? []) as AgentEvent[];
     for (const a of af ?? []) {
-      const path = String(a.storage_path ?? a.sandbox_path ?? "");
-      await addEvidence(a.storage_path ?? null, path.split("/agent/").pop() ?? path, a.bytes ?? null, "agent");
+      await addEvidence(a.storage_path ?? null, artifactLabel(a.sandbox_path, a.storage_path), a.bytes ?? null, "agent");
     }
   }
 
