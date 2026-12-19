@@ -52,3 +52,11 @@ psql "$DB_URL" \
   --tuples-only \
   -v ON_ERROR_STOP=1 \
   -f "$ROOT/supabase/tests/report_insights.sql"
+
+echo "▶ 판단력 문항·함정 대조 테스트(시드·읽기 권한·조직 경계): ${DB_URL%%\?*}"
+psql "$DB_URL" \
+  --no-psqlrc \
+  --quiet \
+  --tuples-only \
+  -v ON_ERROR_STOP=1 \
+  -f "$ROOT/supabase/tests/answer_trap_checks.sql"
