@@ -20,8 +20,18 @@ import {
   type ExamSandbox,
 } from "./sandbox.ts";
 
-/** 한 번의 사용자 요청에 에이전트가 돌 수 있는 도구 사이클 상한 */
-export const MAX_TOOL_ROUNDS = 8;
+/**
+ * 한 번의 사용자 요청에 에이전트가 돌 수 있는 도구 사이클 상한.
+ * 실무형 과제(형식이 다른 파일 3개 정제 등)는 탐색·코드 작성·실행·검증에 10회 안팎이 든다.
+ * 8회로는 결과물을 만든 뒤 검증하다가 보고 없이 끊겼다(2026-12 연속 과제 테스트 응시).
+ */
+export const MAX_TOOL_ROUNDS = 20;
+/**
+ * 한 턴의 시간 예산. 엣지 함수는 응답을 한 번에 돌려주므로 요청 대기 한도(약 150초) 안에
+ * 끝나야 한다. 이 예산을 넘기면 새 도구 사이클을 시작하지 않고 마무리 보고로 넘어간다
+ * (진행 중인 사이클·마무리 호출·기록 저장에 쓸 여유를 남긴다). 한 사이클은 보통 5~10초.
+ */
+export const TURN_TIME_BUDGET_MS = 90_000;
 /** 도구 결과를 모델에 돌려줄 때의 글자 상한. 컨텍스트 폭주를 막는다 */
 export const MAX_TOOL_OUTPUT_CHARS = 6000;
 /** 사용자 입력 한 건의 상한 */
@@ -206,6 +216,7 @@ export function systemPrompt(ctx: AgentContext): string {
     "- 응시자가 무엇을 하려는지 불명확하면 먼저 한 가지만 되물으십시오.",
     "- 과제의 정답이나 채점 기준은 당신도 모릅니다. 모르는 것을 아는 척하지 마십시오.",
     "- 답변은 한국어로, 짧고 실무적으로 씁니다.",
+    `- 도구 실행은 요청 한 번에 최대 ${MAX_TOOL_ROUNDS}회입니다. 여러 확인은 한 번의 실행에 묶고, 결과물을 먼저 만든 뒤 검증하십시오.`,
     searchEnabled()
       ? "- 근거가 필요하면 web_search 로 찾고 출처 주소를 함께 알려 주십시오."
       : "",
@@ -347,8 +358,12 @@ export async function runTurn(args: {
   recorder: Recorder;
   model?: string;
   mcp?: { tools: McpTool[]; servers: Map<string, McpServerConfig> };
+  /** 시간 예산 계산용 시계 — 테스트에서 바꿔 끼운다 */
+  now?: () => number;
 }): Promise<TurnResult> {
   const { ctx, sandbox, recorder } = args;
+  const now = args.now ?? Date.now;
+  const startedAt = now();
   const mcp = args.mcp ?? { tools: [], servers: new Map<string, McpServerConfig>() };
   const userText = args.userText.slice(0, MAX_USER_CHARS);
 
@@ -363,7 +378,14 @@ export async function runTurn(args: {
   const createdPaths: string[] = [];
   const usage = { prompt: 0, completion: 0 };
 
+  let stopReason: "max_tool_rounds" | "time_budget" = "max_tool_rounds";
+  let rounds = 0;
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+    if (round > 0 && now() - startedAt > TURN_TIME_BUDGET_MS) {
+      stopReason = "time_budget";
+      break;
+    }
+    rounds = round + 1;
     const turn = await chatWithTools({
       messages,
       tools: buildTools(mcp.tools),
@@ -422,14 +444,42 @@ export async function runTurn(args: {
     }
   }
 
-  // 상한에 걸렸다. 중단 사실을 로그와 응답에 모두 남긴다 — 채점자가 왜 멈췄는지
-  // 알아야 하고, 응시자도 다시 지시할 수 있어야 한다.
-  const notice =
-    `도구 실행을 ${MAX_TOOL_ROUNDS}회 반복해 여기서 멈췄습니다. ` +
-    "작업을 더 작은 단계로 나눠 다시 지시해 주십시오.";
-  await recorder.record("system", "notice", { reason: "max_tool_rounds", rounds: MAX_TOOL_ROUNDS });
-  await recorder.record("assistant", "message", { text: notice });
-  return { reply: notice, createdPaths, usage, truncated: true };
+  // 상한(횟수 또는 시간)에 걸렸다. 중단 사실을 로그에 남기고, 도구 없이 한 번 더 물어
+  // 지금까지 실제로 한 일을 보고하게 한다 — 만든 파일과 확인한 값이 응답에서 사라지면
+  // 응시자는 처음부터 다시 시키게 되고, 채점자도 왜 멈췄는지 모른다.
+  await recorder.record("system", "notice", {
+    reason: stopReason,
+    rounds,
+    elapsed_ms: Math.round(now() - startedAt),
+  });
+
+  const fallback =
+    "도구 실행 한도에 도달해 여기서 멈췄습니다. 지금까지의 작업은 작업 폴더에 그대로 있습니다. " +
+    "\"계속\"이라고 보내면 이어서 진행합니다.";
+  let reply = fallback;
+  try {
+    messages.push({
+      role: "user",
+      content:
+        "[시스템] 이번 요청의 도구 실행 한도에 도달했습니다. 더 이상 도구를 호출하지 마십시오. " +
+        "지금까지 실제로 실행해 확인한 것, 만든 파일, 남은 일을 응시자에게 짧게 보고하고, " +
+        "\"계속\"이라고 보내면 이어서 진행한다고 마지막 줄에 안내하십시오.",
+    });
+    const wrap = await chatWithTools({
+      messages,
+      tools: buildTools(mcp.tools),
+      toolChoice: "none",
+      model: args.model,
+      maxTokens: MAX_TURN_TOKENS,
+    });
+    usage.prompt += wrap.usage.prompt;
+    usage.completion += wrap.usage.completion;
+    if (wrap.content?.trim()) reply = wrap.content.trim();
+  } catch {
+    // 마무리 보고가 실패해도 턴은 끝낸다 — 안내 문구로 대신한다.
+  }
+  await recorder.record("assistant", "message", { text: reply });
+  return { reply, createdPaths, usage, truncated: true };
 }
 
 /** 저장된 과정 로그를 모델 대화 이력으로 되돌린다 */
