@@ -18,6 +18,7 @@ import AgentChatView, { type ChatMsg, type WorkFile } from './AgentChatView';
 import { ArtifactPreviewDialog, base64ToBytes, downloadBytes, usePreview } from './ArtifactPreview';
 import { taskFilesNotice } from '../../../supabase/functions/_shared/taskFiles';
 import { sharedWorkspaceNotice } from '../../../supabase/functions/_shared/workspaceShare';
+import { greetingSubmitLine } from './submitGuidance';
 
 type Msg = ChatMsg;
 export type SandboxFile = WorkFile;
@@ -45,7 +46,7 @@ function greeting(taskFiles: number, shared = false): Msg {
       '작업 공간이 열렸습니다. 무엇을 할지 말씀해 주시면 샌드박스에서 직접 실행합니다.' +
       (shared ? `\n${sharedWorkspaceNotice()}` : '') +
       (notice ? `\n${notice}` : '') +
-      '\n만든 결과물은 문항 아래 [제출] 칸에서 골라 제출합니다.',
+      `\n${greetingSubmitLine()}`,
   };
 }
 
