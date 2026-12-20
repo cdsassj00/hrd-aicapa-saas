@@ -3,6 +3,7 @@
 import { Checkbox } from '@/components/ui/checkbox';
 import { FileCheck2, Loader2 } from 'lucide-react';
 import type { WorkFile } from './AgentChatView';
+import { FINAL_ONLY_NOTICE } from './submitGuidance';
 
 interface Props {
   /** 작업 폴더 전체 — 폴더와 과제 자료는 여기서 걸러 낸다 */
@@ -35,6 +36,10 @@ export default function SubmitPickerView({ files, submitted, busyPath, onToggle 
           (과제 자료는 제출 대상이 아닙니다.)
         </p>
       ) : (
+        <>
+        <p className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] leading-relaxed text-amber-900 dark:text-amber-200">
+          {FINAL_ONLY_NOTICE}
+        </p>
         <ul className="space-y-1.5">
           {candidates.map((f) => {
             const on = submitted.includes(f.path);
@@ -57,6 +62,7 @@ export default function SubmitPickerView({ files, submitted, busyPath, onToggle 
             );
           })}
         </ul>
+        </>
       )}
     </div>
   );
