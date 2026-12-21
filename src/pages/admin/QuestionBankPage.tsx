@@ -33,10 +33,10 @@ import {
   questionTypeColors,
 } from '@/components/question-bank/questionTypes';
 import { TagFilterPopover, collectTagStats } from '@/components/question-bank/TagControls';
-import { deriveMetaTags, mergeTags } from '@/lib/questionTags';
-import { AXIS_LABELS, AXIS_ORDER, parseSector, SECTOR_LABELS, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
+import { AXIS_LABELS, AXIS_ORDER, SECTOR_LABELS, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
+import { normalizeQuestion } from '@/lib/questionBankRow';
 import { toCompositionItem } from '@/lib/questionComposition';
-import { competencyCodesFromLinks, syncCompetenciesForRows } from '@/lib/questionClassification';
+import { syncCompetenciesForRows } from '@/lib/questionClassification';
 
 const defaultNewQuestion = {
   competencyCodes: [] as CompetencyCode[],
@@ -67,32 +67,7 @@ const SortBtn = ({ k, label, sortKey, sortDir, onToggle }: {
   </button>
 );
 
-// 새 스키마(questions: points + answer_key jsonb) → 화면이 기대하는 옛 필드 형태로 정규화.
-// category/grade/tags/options/correct_answer/allow_file_upload 는 answer_key 안, 배점은 points.
-function normalizeQuestion(q: any) {
-  const ak = (q && q.answer_key) || {};
-  const { question_competencies, ...rest } = q || {};
-  const competencyCodes = competencyCodesFromLinks(question_competencies);
-  const competencyNames: string[] = ((question_competencies || []) as { competencies?: { name?: string } | null }[])
-    .map(qc => qc?.competencies?.name ?? '')
-    .filter(Boolean);
-  const tags: string[] = q.tags ?? ak.tags ?? [];
-  return {
-    ...rest,
-    competencyCodes,
-    sector: parseSector(ak.meta?.sector),
-    category: q.category ?? ak.category ?? null,
-    grade: q.grade ?? ak.grade ?? null,
-    tags,
-    // 목록 표시·검색·필터용. 직접 태그 + 메타(섹터·도구·역량) 자동 태그. 저장하지 않는다.
-    viewTags: mergeTags(tags, deriveMetaTags(ak, competencyNames, competencyCodes)),
-    max_score: q.max_score ?? q.points ?? 0,
-    allow_file_upload: q.allow_file_upload ?? ak.allow_file_upload ?? false,
-    options: q.options ?? ak.options ?? null,
-    correct_answer: q.correct_answer ?? ak.correct_answer ?? null,
-    submission_slots: ak.submission_slots ?? null,
-  };
-}
+const SECTOR_ORDER: Sector[] = ['common', 'public', 'private'];
 
 export default function QuestionBankPage() {
   const [questions, setQuestions] = useState<any[]>([]);
@@ -297,7 +272,7 @@ export default function QuestionBankPage() {
     [questions, isPlatformAdmin],
   );
   // 공용 문항(org_id 없음)은 플랫폼 관리자만 수정·삭제할 수 있다(RLS) — 그 외에는 버튼·선택을 내놓지 않는다.
-  const canManage = (q: any) => q.org_id != null || isPlatformAdmin;
+  const canManage = useCallback((q: any) => q.org_id != null || isPlatformAdmin, [isPlatformAdmin]);
   const compositionById = useMemo(
     () => new Map(visibleQuestions.map(q => [q.id as string, toCompositionItem(q)])),
     [visibleQuestions],
@@ -333,7 +308,6 @@ export default function QuestionBankPage() {
     });
   }, [visibleQuestions, compositionById, axisFilter, sectorFilter, diffFilter, typeFilter, tagFilter, searchText]);
 
-  const sectorOrder: Sector[] = ['common', 'public', 'private'];
   const diffOrder: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
   const sorted = useMemo(() => {
     if (!sortKey) return filtered;
@@ -346,7 +320,7 @@ export default function QuestionBankPage() {
         }
         case 'sector': {
           const sector = compositionById.get(q.id)?.sector;
-          return sector ? sectorOrder.indexOf(sector) + 1 : 99;
+          return sector ? SECTOR_ORDER.indexOf(sector) + 1 : 99;
         }
         case 'difficulty': return diffOrder[q.difficulty] || 99;
         case 'content': return (q.content || '').toLowerCase();
@@ -393,8 +367,17 @@ export default function QuestionBankPage() {
   useEffect(() => { setPage(1); }, [axisFilter, sectorFilter, diffFilter, typeFilter, tagFilter, searchText, sortKey, sortDir, pageSize]);
   const paged = useMemo(() => sorted.slice((page - 1) * pageSize, page * pageSize), [sorted, page, pageSize]);
 
-  const selectable = useMemo(() => filtered.filter(canManage), [filtered, isPlatformAdmin]);
+  const selectable = useMemo(() => filtered.filter(canManage), [filtered, canManage]);
   const allFilteredSelected = selectable.length > 0 && selectable.every(q => selectedIds.has(q.id));
+
+  // 목록·권한이 바뀌면 관리할 수 없게 된 문항은 선택에서 뺀다.
+  useEffect(() => {
+    const manageable = new Set(questions.filter(canManage).map(q => q.id as string));
+    setSelectedIds(prev => {
+      const next = new Set(Array.from(prev).filter(id => manageable.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [questions, canManage]);
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {
@@ -431,7 +414,10 @@ export default function QuestionBankPage() {
     if (selectedIds.size === 0) return;
     setDeletingBulk(true);
     try {
-      const ids = Array.from(selectedIds);
+      // 삭제 시점에도 관리 가능한 문항만 대상으로 한다(공용 문항은 RLS로 0행이 조용히 지워지지 않음).
+      const manageable = new Set(questions.filter(canManage).map(q => q.id as string));
+      const ids = Array.from(selectedIds).filter(id => manageable.has(id));
+      if (ids.length === 0) { setDeleteDialogOpen(false); setDeletingBulk(false); setSelectedIds(new Set()); return; }
       // 삭제 로그는 한 번의 사용자 확인 + 한 번의 일괄 insert로 처리한다.
       // 기존처럼 문항 수만큼 병렬 getUser/insert를 실행하면 auth-token lock 충돌로 삭제가 시작되기 전에 실패할 수 있다.
       await logQuestionChanges(ids, 'deleted');
@@ -666,7 +652,7 @@ export default function QuestionBankPage() {
           <SelectTrigger className="w-[100px] text-[12px] h-8"><SelectValue placeholder="분야" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all" className="text-[12px]">전체 분야</SelectItem>
-            {sectorOrder.map(k => (
+            {SECTOR_ORDER.map(k => (
               <SelectItem key={k} value={k} className="text-[12px]">{SECTOR_LABELS[k]}</SelectItem>
             ))}
           </SelectContent>
