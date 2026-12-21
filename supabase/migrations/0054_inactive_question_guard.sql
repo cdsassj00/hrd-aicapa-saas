@@ -3,8 +3,9 @@
 --
 -- check_exam_question()(0007)을 그대로 두고 두 가지만 더한다.
 --   1) 문항 조회에 is_active 를 함께 읽는다.
---   2) INSERT 일 때만, 플랫폼 관리자가 아니면 비활성 문항을 거절한다.
---      UPDATE(순서·배점 변경)는 막지 않는다 — 나중에 비활성이 된 문항이 들어 있는
+--   2) 새로 출제(INSERT 또는 문항 교체 UPDATE — question_id 가 바뀌는 경우)일 때,
+--      플랫폼 관리자가 아니면 비활성 문항을 거절한다.
+--      question_id 가 그대로인 UPDATE(순서·배점 변경)는 막지 않는다 — 나중에 비활성이 된 문항이 들어 있는
 --      회차를 고객사 관리자가 다시 저장해도 실패하면 안 되기 때문이다.
 -- 트리거(exam_questions_check)는 0007 것을 그대로 쓴다.
 
@@ -40,7 +41,8 @@ begin
     raise exception '라이선스가 없는 문항입니다' using errcode = 'insufficient_privilege';
   end if;
 
-  if tg_op = 'INSERT' and not coalesce(_q.is_active, true) and not public.is_platform_admin() then
+  if (tg_op = 'INSERT' or new.question_id is distinct from old.question_id)
+     and not coalesce(_q.is_active, true) and not public.is_platform_admin() then
     raise exception '비활성 문항은 출제할 수 없습니다' using errcode = 'insufficient_privilege';
   end if;
 

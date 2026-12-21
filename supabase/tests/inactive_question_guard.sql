@@ -31,15 +31,15 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"54000000-0000-0000-0000-000000000001","role":"authenticated"}';
 
 do $$
-declare _blocked boolean := false;
+declare _blocked boolean := false; _msg text;
 begin
   begin
     insert into public.exam_questions (exam_id, question_id)
     values ('54e00000-0000-0000-0000-000000000001', '54b00000-0000-0000-0000-000000000002');
   exception when insufficient_privilege then
-    _blocked := true;
+    _blocked := true; _msg := sqlerrm;
   end;
-  perform pg_temp.assert(_blocked, '고객사 관리자는 비활성 문항을 새로 출제할 수 없다');
+  perform pg_temp.assert(_blocked and _msg like '%비활성%', '고객사 관리자는 비활성 문항을 새로 출제할 수 없다');
 end $$;
 
 -- 2. 고객사 관리자: 활성 문항 INSERT 는 된다
@@ -47,6 +47,19 @@ insert into public.exam_questions (exam_id, question_id)
 values ('54e00000-0000-0000-0000-000000000001', '54b00000-0000-0000-0000-000000000001');
 select pg_temp.assert((select count(*) from public.exam_questions
   where exam_id = '54e00000-0000-0000-0000-000000000001') = 1, '활성 문항은 출제된다');
+
+-- 2-b. 고객사 관리자: 기존 행의 question_id 를 비활성 문항으로 바꾸는 UPDATE 도 막힌다
+do $$
+declare _blocked boolean := false; _msg text;
+begin
+  begin
+    update public.exam_questions set question_id = '54b00000-0000-0000-0000-000000000002'
+     where exam_id = '54e00000-0000-0000-0000-000000000001' and question_id = '54b00000-0000-0000-0000-000000000001';
+  exception when insufficient_privilege then
+    _blocked := true; _msg := sqlerrm;
+  end;
+  perform pg_temp.assert(_blocked and _msg like '%비활성%', '문항 교체 UPDATE 로 비활성 문항을 넣을 수 없다');
+end $$;
 
 -- 3. 플랫폼 관리자: 비활성 문항도 INSERT 된다
 set local request.jwt.claims = '{"sub":"54000000-0000-0000-0000-000000000002","role":"authenticated"}';
