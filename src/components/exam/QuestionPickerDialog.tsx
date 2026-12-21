@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { QUESTION_SELECT_CLASSIFIED, toLegacyQuestion, toLegacySet } from '@/lib/questionShape';
 import { toCompositionItem, summarizeComposition } from '@/lib/questionComposition';
-import { AXIS_LABELS, AXIS_ORDER, SECTOR_LABELS, axisOfCompetency } from '@/lib/questionTaxonomy';
+import { AXIS_LABELS, AXIS_ORDER, SECTOR_LABELS, primaryCompetencyCode } from '@/lib/questionTaxonomy';
 import type { Sector } from '@/lib/questionTaxonomy';
 import { pickerVisible, planExamQuestionSave } from '@/lib/examQuestionSave';
 import { useAuth } from '@/contexts/AuthContext';
@@ -87,20 +87,6 @@ type SortDir = 'asc' | 'desc';
 
 const SECTOR_ORDER: Sector[] = ['common', 'public', 'private'];
 
-/** 주 역량 코드: 가중치가 가장 큰 역량의 코드(동률이면 먼저 온 것). primaryAxis와 같은 규칙. */
-function primaryCompetencyCode(q: any): string | null {
-  const links: any[] = Array.isArray(q?.question_competencies) ? q.question_competencies : [];
-  let best: string | null = null;
-  let bestWeight = -Infinity;
-  for (const l of links) {
-    const code = l?.competencies?.code;
-    if (typeof code !== 'string' || !axisOfCompetency(code)) continue;
-    const w = l.weight ?? 1;
-    if (w > bestWeight) { best = code; bestWeight = w; }
-  }
-  return best;
-}
-
 function SortBtn({
   label,
   active,
@@ -129,6 +115,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
   const { isPlatformAdmin } = useAuth();
   const [rawQuestions, setRawQuestions] = useState<any[]>([]);
   const [initialIds, setInitialIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
   const [allSets, setAllSets] = useState<any[]>([]);
   const [orderedIds, setOrderedIds] = useState<string[]>([]);
   const [searchText, setSearchText] = useState('');
@@ -195,6 +182,17 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
     [allQuestions],
   );
 
+  const primaryCodeById = useMemo(() => {
+    const m = new Map<string, string | null>();
+    for (const q of allQuestions) {
+      const links: any[] = Array.isArray(q.question_competencies) ? q.question_competencies : [];
+      m.set(q.id, primaryCompetencyCode(
+        links.map(l => ({ code: l?.competencies?.code, weight: l?.weight })).filter(c => typeof c.code === 'string'),
+      ));
+    }
+    return m;
+  }, [allQuestions]);
+
   const summary = useMemo(
     () => summarizeComposition(
       orderedIds.map(id => compositionById.get(id)).filter((x): x is NonNullable<typeof x> => !!x),
@@ -207,7 +205,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
   const filtered = useMemo(() => allQuestions.filter(q => {
     const item = compositionById.get(q.id);
     if (axisFilter !== 'all') {
-      if (axisFilter === 'unclassified') { if (item?.axis) return false; }
+      if (axisFilter === 'unclassified') { if (item?.axis && item?.sector) return false; }
       else if (item?.axis !== axisFilter) return false;
     }
     if (sectorFilter !== 'all' && item?.sector !== sectorFilter) return false;
@@ -342,29 +340,45 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
   };
 
   const saveQuestionSelection = async () => {
-    // 바뀐 것만 반영한다: 삭제 → 순서 변경 → 추가. 유지 문항은 다시 넣지 않는다.
-    const { remove, insert, reorder } = planExamQuestionSave(initialIds, orderedIds);
-    const fail = (message: string) =>
-      toast({ title: '저장 실패', description: message, variant: 'destructive' });
+    if (saving) return;
+    setSaving(true);
+    try {
+      // 바뀐 것만 반영한다: 삭제 → 순서 변경 → 추가. 유지 문항은 다시 넣지 않는다.
+      const { remove, insert, reorder } = planExamQuestionSave(initialIds, orderedIds);
+      let failure: string | null = null;
 
-    if (remove.length > 0) {
-      const { error } = await supabase.from('exam_questions').delete().eq('exam_id', examId).in('question_id', remove);
-      if (error) { fail(error.message); return; }
+      if (remove.length > 0) {
+        const { error } = await supabase.from('exam_questions').delete().eq('exam_id', examId).in('question_id', remove);
+        if (error) failure = error.message;
+      }
+      for (const r of reorder) {
+        if (failure) break;
+        const { data, error } = await supabase.from('exam_questions').update({ order_num: r.order_num })
+          .eq('exam_id', examId).eq('question_id', r.question_id).select('question_id');
+        if (error) failure = error.message;
+        else if (!data || data.length === 0) failure = '시험 문항이 이미 변경되었습니다. 다시 시도해 주세요.';
+      }
+      if (!failure && insert.length > 0) {
+        const rows = insert.map(r => ({ exam_id: examId, question_id: r.question_id, order_num: r.order_num }));
+        const { error } = await supabase.from('exam_questions').insert(inheritOrg<'exam_questions'>(rows));
+        if (error) failure = error.message;
+      }
+
+      if (failure) {
+        // 일부만 반영됐을 수 있으니 DB 기준으로 저장 기준선을 다시 맞춘다(선택 상태는 유지).
+        const { data: eqs } = await supabase.from('exam_questions').select('question_id, order_num')
+          .eq('exam_id', examId).order('order_num');
+        if (eqs) setInitialIds(Array.from(new Set<string>(eqs.map((eq: any) => eq.question_id))));
+        toast({ title: '저장 실패', description: failure, variant: 'destructive' });
+        return;
+      }
+      setInitialIds(orderedIds);
+      toast({ title: `${orderedIds.length}개 문제가 시험에 배정되었습니다.` });
+      onOpenChange(false);
+      onSaved();
+    } finally {
+      setSaving(false);
     }
-    for (const r of reorder) {
-      const { error } = await supabase.from('exam_questions').update({ order_num: r.order_num })
-        .eq('exam_id', examId).eq('question_id', r.question_id);
-      if (error) { fail(error.message); return; }
-    }
-    if (insert.length > 0) {
-      const rows = insert.map(r => ({ exam_id: examId, question_id: r.question_id, order_num: r.order_num }));
-      const { error } = await supabase.from('exam_questions').insert(inheritOrg<'exam_questions'>(rows));
-      if (error) { fail(error.message); return; }
-    }
-    setInitialIds(orderedIds);
-    toast({ title: `${orderedIds.length}개 문제가 시험에 배정되었습니다.` });
-    onOpenChange(false);
-    onSaved();
   };
 
   return (
@@ -660,8 +674,8 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
                       {item?.axis ? (
                         <div className="text-[11px] leading-tight">
                           <div>{AXIS_LABELS[item.axis]}</div>
-                          {primaryCompetencyCode(q) && (
-                            <div className="text-[10px] text-muted-foreground">{primaryCompetencyCode(q)}</div>
+                          {primaryCodeById.get(q.id) && (
+                            <div className="text-[10px] text-muted-foreground">{primaryCodeById.get(q.id)}</div>
                           )}
                         </div>
                       ) : (
@@ -752,7 +766,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
 
         <DialogFooter className="shrink-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>취소</Button>
-          <Button onClick={saveQuestionSelection}>저장 ({orderedIds.length}개)</Button>
+          <Button onClick={saveQuestionSelection} disabled={saving}>저장 ({orderedIds.length}개)</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

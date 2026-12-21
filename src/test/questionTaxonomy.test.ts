@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisOfCompetency, axisFromLabel, primaryAxis, parseSector, sectorFromInput, isCompetencyCode } from '@/lib/questionTaxonomy';
+import { axisOfCompetency, axisFromLabel, primaryAxis, parseSector, sectorFromInput, isCompetencyCode, primaryCompetencyCode } from '@/lib/questionTaxonomy';
 
 describe('axisOfCompetency', () => {
   it('도출표대로 축을 준다', () => {
@@ -54,4 +54,21 @@ it('isCompetencyCode', () => {
 it('axisFromLabel 은 정확한 라벨만', () => {
   expect(axisFromLabel('판단·검증')).toBe('judgment');
   expect(axisFromLabel('판단 검증')).toBeNull();
+});
+
+describe('primaryCompetencyCode', () => {
+  it('가중치가 가장 큰 코드', () => {
+    expect(primaryCompetencyCode([{ code: 'CAP.A', weight: 1 }, { code: 'CAP.E', weight: 3 }])).toBe('CAP.E');
+  });
+  it('동률이면 앞쪽', () => {
+    expect(primaryCompetencyCode([{ code: 'CAP.C', weight: 2 }, { code: 'CAP.D', weight: 2 }])).toBe('CAP.C');
+    expect(primaryCompetencyCode([{ code: 'CAP.B' }, { code: 'CAP.F' }])).toBe('CAP.B');
+  });
+  it('모르는 코드는 건너뛴다', () => {
+    expect(primaryCompetencyCode([{ code: 'GEN', weight: 9 }, { code: 'LIT', weight: 1 }])).toBe('LIT');
+  });
+  it('없으면 null', () => {
+    expect(primaryCompetencyCode([])).toBeNull();
+    expect(primaryCompetencyCode([{ code: 'GEN' }])).toBeNull();
+  });
 });

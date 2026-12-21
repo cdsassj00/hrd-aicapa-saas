@@ -90,6 +90,23 @@ export function primaryAxis(
   return best;
 }
 
+/** 주 역량 코드: 가중치가 가장 큰 유효 역량의 코드(동률이면 먼저 온 것). primaryAxis 와 같은 규칙. */
+export function primaryCompetencyCode(
+  competencies: { code: string; weight?: number | null }[],
+): CompetencyCode | null {
+  let best: CompetencyCode | null = null;
+  let bestWeight = -Infinity;
+  for (const c of competencies) {
+    if (!isCompetencyCode(c.code)) continue;
+    const w = c.weight ?? 1;
+    if (w > bestWeight) {
+      best = c.code;
+      bestWeight = w;
+    }
+  }
+  return best;
+}
+
 export function parseSector(v: unknown): Sector | null {
   return v === 'common' || v === 'public' || v === 'private' ? v : null;
 }
