@@ -10,7 +10,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { GradeBadge } from '@/components/GradeBadge';
 import { QuestionDifficulty, QuestionType } from '@/types';
 import { Plus, Pencil, Trash2, Search, Paperclip, Upload, Download, Loader2, FileDown, Info, Copy, Check, FileJson, Eye, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, ChevronDown } from 'lucide-react';
 import SingleQuestionPreviewDialog from '@/components/question-bank/SingleQuestionPreviewDialog';
@@ -28,7 +27,6 @@ import { SetManageSection } from '@/components/question-bank/SetManageSection';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { downloadTemplate, parseFile, buildAnswerKey, mergeAnswerKey } from '@/lib/questionBulkUpload';
 import {
-  categoryColors,
   difficultyLabels,
   difficultyColors,
   questionTypeLabels,
@@ -36,7 +34,8 @@ import {
 } from '@/components/question-bank/questionTypes';
 import { TagFilterPopover, collectTagStats } from '@/components/question-bank/TagControls';
 import { deriveMetaTags, mergeTags } from '@/lib/questionTags';
-import { parseSector, SECTOR_LABELS, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
+import { AXIS_LABELS, AXIS_ORDER, parseSector, SECTOR_LABELS, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
+import { toCompositionItem } from '@/lib/questionComposition';
 import { competencyCodesFromLinks, syncCompetenciesForRows } from '@/lib/questionClassification';
 
 const defaultNewQuestion = {
@@ -86,7 +85,7 @@ function normalizeQuestion(q: any) {
     grade: q.grade ?? ak.grade ?? null,
     tags,
     // 목록 표시·검색·필터용. 직접 태그 + 메타(섹터·도구·역량) 자동 태그. 저장하지 않는다.
-    viewTags: mergeTags(tags, deriveMetaTags(ak, competencyNames)),
+    viewTags: mergeTags(tags, deriveMetaTags(ak, competencyNames, competencyCodes)),
     max_score: q.max_score ?? q.points ?? 0,
     allow_file_upload: q.allow_file_upload ?? ak.allow_file_upload ?? false,
     options: q.options ?? ak.options ?? null,
@@ -97,8 +96,8 @@ function normalizeQuestion(q: any) {
 
 export default function QuestionBankPage() {
   const [questions, setQuestions] = useState<any[]>([]);
-  const [catFilter, setCatFilter] = useState<string>('all');
-  const [gradeFilter, setGradeFilter] = useState<string>('all');
+  const [axisFilter, setAxisFilter] = useState<string>('all');
+  const [sectorFilter, setSectorFilter] = useState<string>('all');
   const [diffFilter, setDiffFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [tagFilter, setTagFilter] = useState<string[]>([]);
@@ -292,8 +291,20 @@ export default function QuestionBankPage() {
     if (data) setQuestions(data.map(normalizeQuestion));
   };
 
+  // 비활성 공용(플랫폼) 문항은 플랫폼 관리자에게만 보인다. 조직 자기 문항은 비활성이어도 보이고 배지가 붙는다.
+  const visibleQuestions = useMemo(
+    () => questions.filter(q => isPlatformAdmin || !(q.org_id == null && q.is_active === false)),
+    [questions, isPlatformAdmin],
+  );
+  // 공용 문항(org_id 없음)은 플랫폼 관리자만 수정·삭제할 수 있다(RLS) — 그 외에는 버튼·선택을 내놓지 않는다.
+  const canManage = (q: any) => q.org_id != null || isPlatformAdmin;
+  const compositionById = useMemo(
+    () => new Map(visibleQuestions.map(q => [q.id as string, toCompositionItem(q)])),
+    [visibleQuestions],
+  );
+
   // 태그 통계는 단독 문제(문제은행 탭 대상)만 기준으로 집계
-  const standaloneQuestions = useMemo(() => questions.filter(q => !q.set_id), [questions]);
+  const standaloneQuestions = useMemo(() => visibleQuestions.filter(q => !q.set_id), [visibleQuestions]);
   const tagStats = useMemo(
     () => collectTagStats(standaloneQuestions.map(q => ({ tags: q.viewTags }))),
     [standaloneQuestions],
@@ -301,10 +312,14 @@ export default function QuestionBankPage() {
 
   const filtered = useMemo(() => {
     const search = searchText.toLowerCase();
-    return questions.filter(q => {
+    return visibleQuestions.filter(q => {
       if (q.set_id) return false;
-      if (catFilter !== 'all' && q.category !== catFilter) return false;
-      if (gradeFilter !== 'all' && q.grade !== gradeFilter) return false;
+      const item = compositionById.get(q.id);
+      if (axisFilter !== 'all') {
+        if (axisFilter === 'unclassified') { if (item?.axis && item?.sector) return false; }
+        else if (item?.axis !== axisFilter) return false;
+      }
+      if (sectorFilter !== 'all' && item?.sector !== sectorFilter) return false;
       if (diffFilter !== 'all' && q.difficulty !== diffFilter) return false;
       if (typeFilter !== 'all' && q.type !== typeFilter) return false;
       if (tagFilter.length > 0) {
@@ -316,17 +331,23 @@ export default function QuestionBankPage() {
           !(q.viewTags || []).some((t: string) => t.toLowerCase().includes(search))) return false;
       return true;
     });
-  }, [questions, catFilter, gradeFilter, diffFilter, typeFilter, tagFilter, searchText]);
+  }, [visibleQuestions, compositionById, axisFilter, sectorFilter, diffFilter, typeFilter, tagFilter, searchText]);
 
-  const gradeOrder: Record<string, number> = { green: 1, blue: 2, black: 3, '전문인재': 4 };
+  const sectorOrder: Sector[] = ['common', 'public', 'private'];
   const diffOrder: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
   const sorted = useMemo(() => {
     if (!sortKey) return filtered;
     const getSortValue = (q: any, key: string): any => {
       switch (key) {
         case 'type': return questionTypeLabels[q.type as QuestionType] || q.type || '';
-        case 'grade': return gradeOrder[q.grade] || 99;
-        case 'category': return q.category || '';
+        case 'axis': {
+          const axis = compositionById.get(q.id)?.axis;
+          return axis ? AXIS_ORDER.indexOf(axis) + 1 : 99;
+        }
+        case 'sector': {
+          const sector = compositionById.get(q.id)?.sector;
+          return sector ? sectorOrder.indexOf(sector) + 1 : 99;
+        }
         case 'difficulty': return diffOrder[q.difficulty] || 99;
         case 'content': return (q.content || '').toLowerCase();
         case 'tags': return ((q.viewTags || []) as string[]).join(',').toLowerCase();
@@ -343,7 +364,7 @@ export default function QuestionBankPage() {
       if (va > vb) return sortDir === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [filtered, sortKey, sortDir]);
+  }, [filtered, sortKey, sortDir, compositionById]);
 
   const toggleSort = useCallback((key: string) => {
     setSortKey(prevKey => {
@@ -369,10 +390,11 @@ export default function QuestionBankPage() {
   // 페이지네이션
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   useEffect(() => { if (page > totalPages) setPage(1); }, [totalPages, page]);
-  useEffect(() => { setPage(1); }, [catFilter, gradeFilter, diffFilter, typeFilter, tagFilter, searchText, sortKey, sortDir, pageSize]);
+  useEffect(() => { setPage(1); }, [axisFilter, sectorFilter, diffFilter, typeFilter, tagFilter, searchText, sortKey, sortDir, pageSize]);
   const paged = useMemo(() => sorted.slice((page - 1) * pageSize, page * pageSize), [sorted, page, pageSize]);
 
-  const allFilteredSelected = filtered.length > 0 && filtered.every(q => selectedIds.has(q.id));
+  const selectable = useMemo(() => filtered.filter(canManage), [filtered, isPlatformAdmin]);
+  const allFilteredSelected = selectable.length > 0 && selectable.every(q => selectedIds.has(q.id));
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {
@@ -386,13 +408,13 @@ export default function QuestionBankPage() {
     if (allFilteredSelected) {
       setSelectedIds(prev => {
         const next = new Set(prev);
-        filtered.forEach(q => next.delete(q.id));
+        selectable.forEach(q => next.delete(q.id));
         return next;
       });
     } else {
       setSelectedIds(prev => {
         const next = new Set(prev);
-        filtered.forEach(q => next.add(q.id));
+        selectable.forEach(q => next.add(q.id));
         return next;
       });
     }
@@ -630,21 +652,25 @@ export default function QuestionBankPage() {
             ))}
           </SelectContent>
         </Select>
-        <Select value={gradeFilter} onValueChange={setGradeFilter}>
-          <SelectTrigger className="w-[100px] text-[12px] h-8"><SelectValue placeholder="등급" /></SelectTrigger>
+        <Select value={axisFilter} onValueChange={setAxisFilter}>
+          <SelectTrigger className="w-[110px] text-[12px] h-8"><SelectValue placeholder="축" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all" className="text-[12px]">전체 등급</SelectItem>
-            <SelectItem value="green" className="text-[12px]">그린</SelectItem>
-            <SelectItem value="blue" className="text-[12px]">블루</SelectItem>
-            <SelectItem value="black" className="text-[12px]">블랙</SelectItem>
-            <SelectItem value="전문인재" className="text-[12px]">전문인재</SelectItem>
+            <SelectItem value="all" className="text-[12px]">전체 축</SelectItem>
+            {AXIS_ORDER.map(a => (
+              <SelectItem key={a} value={a} className="text-[12px]">{AXIS_LABELS[a]}</SelectItem>
+            ))}
+            <SelectItem value="unclassified" className="text-[12px]">미분류</SelectItem>
           </SelectContent>
         </Select>
-        {['all', '생성형AI활용', '데이터분석', '서비스구현'].map(c => (
-          <Button key={c} variant={catFilter === c ? 'default' : 'outline'} size="sm" className="text-[12px] h-8" onClick={() => setCatFilter(c)}>
-            {c === 'all' ? '전체' : c}
-          </Button>
-        ))}
+        <Select value={sectorFilter} onValueChange={setSectorFilter}>
+          <SelectTrigger className="w-[100px] text-[12px] h-8"><SelectValue placeholder="분야" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all" className="text-[12px]">전체 분야</SelectItem>
+            {sectorOrder.map(k => (
+              <SelectItem key={k} value={k} className="text-[12px]">{SECTOR_LABELS[k]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {['all', 'easy', 'medium', 'hard'].map(d => (
           <Button key={d} variant={diffFilter === d ? 'default' : 'outline'} size="sm" className="text-[12px] h-8" onClick={() => setDiffFilter(d)}>
             {d === 'all' ? '전체 난이도' : difficultyLabels[d as QuestionDifficulty]}
@@ -673,8 +699,8 @@ export default function QuestionBankPage() {
               </TableHead>
               <TableHead className="text-[12px] w-[84px]">{renderSort("code","문제코드")}</TableHead>
               <TableHead className="text-[12px] w-[76px]">{renderSort("type","유형")}</TableHead>
-              <TableHead className="text-[12px] w-[60px]">{renderSort("grade","등급")}</TableHead>
-              <TableHead className="text-[12px] w-[100px]">{renderSort("category","카테고리")}</TableHead>
+              <TableHead className="text-[12px] w-[96px]">{renderSort("axis","축")}</TableHead>
+              <TableHead className="text-[12px] w-[60px]">{renderSort("sector","분야")}</TableHead>
               <TableHead className="text-[12px] w-[64px]">{renderSort("difficulty","난이도")}</TableHead>
               <TableHead className="text-[12px]">{renderSort("content","문제 내용 (요약)")}</TableHead>
               <TableHead className="text-[12px] w-[230px]">{renderSort("tags","태그")}</TableHead>
@@ -684,10 +710,12 @@ export default function QuestionBankPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paged.map(q => (
+            {paged.map(q => {
+              const item = compositionById.get(q.id);
+              return (
               <TableRow key={q.id} className={cn('h-12 [&>td]:whitespace-nowrap [&>td]:overflow-hidden', selectedIds.has(q.id) && 'bg-muted/50')}>
                 <TableCell className="py-2">
-                  <Checkbox checked={selectedIds.has(q.id)} onCheckedChange={() => toggleSelect(q.id)} />
+                  {canManage(q) && <Checkbox checked={selectedIds.has(q.id)} onCheckedChange={() => toggleSelect(q.id)} />}
                 </TableCell>
                 <TableCell className="text-[11px] py-2 font-mono text-muted-foreground">{q.code || '-'}</TableCell>
                 <TableCell className="py-2">
@@ -695,15 +723,16 @@ export default function QuestionBankPage() {
                     {questionTypeLabels[q.type as QuestionType] || q.type}
                   </Badge>
                 </TableCell>
-                <TableCell className="py-2">{q.grade ? <GradeBadge grade={q.grade} className="text-[10px]" /> : <span className="text-[11px] text-muted-foreground">-</span>}</TableCell>
-                <TableCell className="py-2">
-                  {q.category
-                    ? <Badge variant="outline" className={cn("max-w-full truncate text-[10px] whitespace-nowrap", categoryColors[q.category])} title={q.category}>{q.category}</Badge>
-                    : <span className="text-[11px] text-muted-foreground">-</span>}
+                <TableCell className="text-[11px] py-2">
+                  {item?.axis ? AXIS_LABELS[item.axis] : <span className="text-muted-foreground">미분류</span>}
+                </TableCell>
+                <TableCell className="text-[11px] py-2">
+                  {item?.sector ? SECTOR_LABELS[item.sector] : <span className="text-muted-foreground">-</span>}
                 </TableCell>
                 <TableCell className="py-2"><Badge variant="outline" className={cn("text-[10px] whitespace-nowrap", difficultyColors[q.difficulty])}>{difficultyLabels[q.difficulty]}</Badge></TableCell>
                 <TableCell className="text-[12px] py-2">
                   <div className="flex min-w-0 items-center gap-1" title={q.content.split('\n')[0].replace('## ', '')}>
+                    {q.is_active === false && <Badge variant="outline" className="text-[9px] px-1 py-0 flex-shrink-0 text-muted-foreground">비활성</Badge>}
                     <span className="truncate">{q.content.split('\n')[0].replace('## ', '')}</span>
                     {(q.attachments?.length > 0) && <Paperclip className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
                     {q.allow_file_upload && <span className="text-[9px] text-primary flex-shrink-0">📤</span>}
@@ -741,14 +770,17 @@ export default function QuestionBankPage() {
                 <TableCell className="py-2">
                   <div className="flex gap-1">
                     <Button variant="ghost" size="icon" className="h-7 w-7" title="응시자 미리보기" onClick={() => setPreviewQ(q)}><Eye className="h-3.5 w-3.5" /></Button>
-                    {(q.org_id != null || isPlatformAdmin) && (
+                    {canManage(q) && (
                       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditQ({ ...q }); setEditOpen(true); }}><Pencil className="h-3.5 w-3.5" /></Button>
                     )}
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(q.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    {canManage(q) && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(q.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
             {filtered.length === 0 && <TableRow><TableCell colSpan={11} className="text-center text-[12px] text-muted-foreground py-8">문제가 없습니다</TableCell></TableRow>}
           </TableBody>
         </Table>
