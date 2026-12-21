@@ -1,0 +1,104 @@
+// 문항 분류 기준(순수 모듈, 외부 의존성 없음 — Deno·Vite 공용).
+// 축(Axis)은 저장하지 않고 도출한다(설계 §5-1): meta.axis 라벨이 있으면 그것,
+// 없으면 6대 역량 연결(question_competencies)에서 가중치 최대 역량의 축.
+// 문항에는 등급을 두지 않는다. 난이도는 easy/medium/hard 만 쓴다.
+
+export type CompetencyCode = 'CAP.A' | 'CAP.B' | 'CAP.C' | 'CAP.D' | 'CAP.E' | 'CAP.F' | 'LIT';
+
+export const COMPETENCY_CODES: readonly CompetencyCode[] = ['CAP.A', 'CAP.B', 'CAP.C', 'CAP.D', 'CAP.E', 'CAP.F', 'LIT'];
+
+export const COMPETENCY_LABELS: Record<CompetencyCode, string> = {
+  'CAP.A': '자기주도 과업완수',
+  'CAP.B': '과업 구조화',
+  'CAP.C': '업무 자동화',
+  'CAP.D': '산출물 재현·변환',
+  'CAP.E': '비판적 검증',
+  'CAP.F': '전략기획·커뮤니케이션',
+  LIT: 'AI 리터러시',
+};
+
+export type Axis = 'context' | 'judgment' | 'execution' | 'completion' | 'improvement';
+
+export const AXIS_ORDER: readonly Axis[] = ['context', 'judgment', 'execution', 'completion', 'improvement'];
+
+export const AXIS_LABELS: Record<Axis, string> = {
+  context: '맥락 설계',
+  judgment: '판단·검증',
+  execution: '실행·자동화',
+  completion: '과업 완수',
+  improvement: '개선 기획',
+};
+
+export type Sector = 'common' | 'public' | 'private';
+
+export const SECTOR_LABELS: Record<Sector, string> = {
+  common: '공통',
+  public: '공공',
+  private: '민간',
+};
+
+export type JudgmentPoint = 'source_check' | 'rule_conflict' | 'method_choice' | 'stop_scope' | 'responsibility';
+
+export const JUDGMENT_POINT_LABELS: Record<JudgmentPoint, string> = {
+  source_check: '자료 대조',
+  rule_conflict: '조직 규정',
+  method_choice: '방법 선택',
+  stop_scope: '멈춤·범위',
+  responsibility: '공개·책임',
+};
+
+const AXIS_BY_COMPETENCY: Record<CompetencyCode, Axis> = {
+  'CAP.B': 'context',
+  LIT: 'context',
+  'CAP.E': 'judgment',
+  'CAP.C': 'execution',
+  'CAP.D': 'execution',
+  'CAP.A': 'completion',
+  'CAP.F': 'improvement',
+};
+
+export function isCompetencyCode(v: unknown): v is CompetencyCode {
+  return typeof v === 'string' && (COMPETENCY_CODES as readonly string[]).includes(v);
+}
+
+export function axisOfCompetency(code: string): Axis | null {
+  return isCompetencyCode(code) ? AXIS_BY_COMPETENCY[code] : null;
+}
+
+export function axisFromLabel(label: unknown): Axis | null {
+  if (typeof label !== 'string') return null;
+  return AXIS_ORDER.find((a) => AXIS_LABELS[a] === label) ?? null;
+}
+
+export function primaryAxis(
+  metaAxis: unknown,
+  competencies: { code: string; weight?: number | null }[],
+): Axis | null {
+  const fromLabel = axisFromLabel(metaAxis);
+  if (fromLabel) return fromLabel;
+  let best: Axis | null = null;
+  let bestWeight = -Infinity;
+  for (const c of competencies) {
+    const axis = axisOfCompetency(c.code);
+    if (!axis) continue;
+    const w = c.weight ?? 1;
+    if (w > bestWeight) {
+      best = axis;
+      bestWeight = w;
+    }
+  }
+  return best;
+}
+
+export function parseSector(v: unknown): Sector | null {
+  return v === 'common' || v === 'public' || v === 'private' ? v : null;
+}
+
+export function sectorFromInput(input: { sector?: unknown; tags?: unknown }): Sector {
+  const explicit = parseSector(input.sector);
+  if (explicit) return explicit;
+  const tags = Array.isArray(input.tags) ? input.tags : [];
+  if (tags.includes('공공')) return 'public';
+  if (tags.includes('민간')) return 'private';
+  return 'common';
+}
