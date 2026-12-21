@@ -271,8 +271,8 @@ export default function QuestionBankPage() {
     () => questions.filter(q => isPlatformAdmin || !(q.org_id == null && q.is_active === false)),
     [questions, isPlatformAdmin],
   );
-  // 공용 문항(org_id 없음)은 플랫폼 관리자만 수정·삭제할 수 있다(RLS) — 그 외에는 버튼·선택을 내놓지 않는다.
-  const canManage = useCallback((q: any) => q.org_id != null || isPlatformAdmin, [isPlatformAdmin]);
+  // 플랫폼 관리자 또는 현재 조직 자기 문항만 수정·삭제할 수 있다(RLS). 목록에는 다른 조직·라이선스 문항도 섞여 있으므로 활성 조직으로 좁힌다.
+  const canManage = useCallback((q: any) => isPlatformAdmin || (activeOrgId != null && q.org_id === activeOrgId), [isPlatformAdmin, activeOrgId]);
   const compositionById = useMemo(
     () => new Map(visibleQuestions.map(q => [q.id as string, toCompositionItem(q)])),
     [visibleQuestions],
@@ -404,8 +404,16 @@ export default function QuestionBankPage() {
   };
 
   const handleDelete = async (id: string) => {
+    const { data, error } = await supabase.from('questions').delete().eq('id', id).select('id');
+    if (error) {
+      toast({ title: '삭제 실패', description: error.message, variant: 'destructive' });
+      return;
+    }
+    if ((data?.length ?? 0) < 1) {
+      toast({ title: '삭제되지 않음', description: '일부 문항은 권한이 없어 삭제되지 않았습니다.', variant: 'destructive' });
+      return;
+    }
     await logQuestionChange(id, 'deleted');
-    await supabase.from('questions').delete().eq('id', id);
     setSelectedIds(prev => { const next = new Set(prev); next.delete(id); return next; });
     fetchQuestions();
   };
@@ -420,15 +428,28 @@ export default function QuestionBankPage() {
       if (ids.length === 0) { setDeleteDialogOpen(false); setDeletingBulk(false); setSelectedIds(new Set()); return; }
       // 삭제 로그는 한 번의 사용자 확인 + 한 번의 일괄 insert로 처리한다.
       // 기존처럼 문항 수만큼 병렬 getUser/insert를 실행하면 auth-token lock 충돌로 삭제가 시작되기 전에 실패할 수 있다.
-      await logQuestionChanges(ids, 'deleted');
-      // URL 길이 제한 회피를 위해 100개씩 나눠 삭제
+      // URL 길이 제한 회피를 위해 100개씩 나눠 삭제. 실제로 지워진 행만 센다(RLS 가 막으면 0행이 오류 없이 반환됨).
       const BATCH = 100;
-      for (let i = 0; i < ids.length; i += BATCH) {
-        const chunk = ids.slice(i, i + BATCH);
-        const { error } = await supabase.from('questions').delete().in('id', chunk);
-        if (error) throw error;
+      const deletedIds: string[] = [];
+      try {
+        for (let i = 0; i < ids.length; i += BATCH) {
+          const chunk = ids.slice(i, i + BATCH);
+          const { data, error } = await supabase.from('questions').delete().in('id', chunk).select('id');
+          if (error) throw error;
+          deletedIds.push(...(data || []).map((r: { id: string }) => r.id));
+        }
+      } finally {
+        if (deletedIds.length > 0) await logQuestionChanges(deletedIds, 'deleted');
       }
-      toast({ title: `${ids.length}개 문제 삭제 완료` });
+      if (deletedIds.length < ids.length) {
+        toast({
+          title: `${deletedIds.length}/${ids.length}개만 삭제됨`,
+          description: '일부 문항은 권한이 없어 삭제되지 않았습니다.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({ title: `${deletedIds.length}개 문제 삭제 완료` });
+      }
       setSelectedIds(new Set());
       fetchQuestions();
     } catch (err: any) {
@@ -507,9 +528,13 @@ export default function QuestionBankPage() {
         const w = await syncCompetenciesForRows(supabase, (inserted || []).map((r: { id: string }) => r.id), insertCodes);
         if (w) syncWarnings.push(w);
       }
+      let updatedCount = 0;
+      let unconfirmedUpdates = 0;
       for (const u of updates) {
-        const { error } = await supabase.from('questions').update(u.row).eq('id', u.id);
+        const { data: upd, error } = await supabase.from('questions').update(u.row).eq('id', u.id).select('id');
         if (error) throw error;
+        if ((upd?.length ?? 0) < 1) { unconfirmedUpdates++; continue; }
+        updatedCount++;
         const w = await syncCompetenciesForRows(supabase, [u.id], [u.codes]);
         if (w) syncWarnings.push(w);
       }
@@ -517,13 +542,14 @@ export default function QuestionBankPage() {
       fetchQuestions();
       const parts = [
         insertRows.length > 0 ? `신규 ${insertRows.length}개` : '',
-        updates.length > 0 ? `덮어쓰기 ${updates.length}개` : '',
+        updatedCount > 0 ? `덮어쓰기 ${updatedCount}개` : '',
       ].filter(Boolean).join(' / ') || '0개';
       toast({
         title: `일괄 등록 완료 — ${parts}`,
         description: [
           skippedRows > 0 ? `${skippedRows}개 행 건너뜀` : '',
           warnCount > 0 ? `${warnCount}건 경고` : '',
+          unconfirmedUpdates > 0 ? `${unconfirmedUpdates}개 덮어쓰기 실패(권한 없음)` : '',
         ].filter(Boolean).join(' · ') || undefined,
       });
       if (syncWarnings.length > 0) {

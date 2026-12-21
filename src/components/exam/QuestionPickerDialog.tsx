@@ -306,6 +306,16 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
     return map;
   }, [allQuestions]);
 
+  // 비활성이라 선택 목록에서 빠진 세트 소속 문항 수(필터 전 원본 기준) — 세트 일괄 선택 때 추가되지 않음을 알린다.
+  const excludedBySetId = useMemo(() => {
+    const visible = new Set(allQuestions.map(q => q.id as string));
+    const map: Record<string, number> = {};
+    rawQuestions.forEach(q => {
+      if (q.set_id && !visible.has(q.id as string)) map[q.set_id] = (map[q.set_id] || 0) + 1;
+    });
+    return map;
+  }, [rawQuestions, allQuestions]);
+
   const setsWithQuestions = useMemo(
     () => allSets.filter(s => (questionsBySetId[s.id] || []).length > 0),
     [allSets, questionsBySetId]
@@ -407,6 +417,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
                 const allChecked = selectedCount === setQs.length;
                 const someChecked = selectedCount > 0 && !allChecked;
                 const sumScore = setQs.reduce((acc, q) => acc + (q.max_score || 0), 0);
+                const excluded = excludedBySetId[s.id] || 0;
                 return (
                   <label
                     key={s.id}
@@ -431,6 +442,9 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
                       <span className="text-muted-foreground whitespace-nowrap text-[11px]">
                         {selectedCount}/{setQs.length}과목 · {sumScore}점
                       </span>
+                      {excluded > 0 && (
+                        <span className="text-amber-700 whitespace-nowrap text-[10px]">비활성 {excluded}문항 제외</span>
+                      )}
                     </div>
                   </label>
                 );

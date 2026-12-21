@@ -57,7 +57,8 @@ export function buildQuestionWrite(q: EditorQuestion, existingAnswerKey: Record<
   const answer_key: Record<string, unknown> = {
     ...existing,
     options: q.type === 'multiple_choice' ? (q.options ?? null) : null,
-    correct_answer: q.type === 'short_answer' ? (q.correct_answer ?? null) : null,
+    // 편집 화면이 단답형 외에는 정답 칸을 보여주지 않으므로, 그 경우 기존 값(세트 덮어쓰기 JSON의 객관식 정답·모범답안 등)을 보존한다.
+    correct_answer: q.type === 'short_answer' ? (q.correct_answer ?? null) : (existing.correct_answer ?? null),
     submission_slots: q.submission_slots ?? null,
     allow_file_upload: q.allow_file_upload ?? false,
     tags: q.tags ?? [],

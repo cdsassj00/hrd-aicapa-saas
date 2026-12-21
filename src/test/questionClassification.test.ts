@@ -37,10 +37,18 @@ describe('buildQuestionWrite', () => {
     expect(w).not.toHaveProperty('max_score');
     expect(w).not.toHaveProperty('category');
   });
-  it('단답형이 아니면 correct_answer 는 null, 객관식이 아니면 options 는 null', () => {
+  it('객관식이 아니면 options 는 null, 새 문항의 비단답형 correct_answer 는 null', () => {
     const w = buildQuestionWrite({ ...base, type: 'essay' }, null);
     expect(w.answer_key.options).toBeNull();
     expect(w.answer_key.correct_answer).toBeNull();
+    expect(buildQuestionWrite({ ...base, type: 'multiple_choice' }, null).answer_key.correct_answer).toBeNull();
+  });
+  it('단답형은 편집 값을 쓰고, 그 외 유형은 기존 correct_answer 를 보존한다', () => {
+    const ex = { correct_answer: '2' };
+    expect(buildQuestionWrite({ ...base, type: 'short_answer', correct_answer: '정답' } as any, ex).answer_key.correct_answer).toBe('정답');
+    for (const type of ['multiple_choice', 'essay', 'work_based'] as const) {
+      expect(buildQuestionWrite({ ...base, type } as any, ex).answer_key.correct_answer).toBe('2');
+    }
   });
 });
 
