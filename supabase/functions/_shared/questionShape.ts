@@ -13,6 +13,9 @@
 /** questions 를 이 select 로 읽어야 set_id/set_order 가 채워진다. */
 export const QUESTION_SELECT = '*, question_set_items(set_id, sort_order)';
 
+/** 분류(6대 역량 연결)까지 함께 읽을 때 — 구성 요약·분류 표시용. toLegacyQuestion 은 question_competencies 를 그대로 넘긴다. */
+export const QUESTION_SELECT_CLASSIFIED = QUESTION_SELECT + ', question_competencies(weight, competencies(code, name))';
+
 interface AnswerKey {
   category?: string | null;
   grade?: string | null;
