@@ -11,8 +11,11 @@
 
 import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
-import { COMPETENCY_CODES, classificationMeta, type CompetencyCode } from './questionTaxonomy';
-import { syncQuestionCompetencies } from './questionClassification';
+import {
+  COMPETENCY_CODES, JUDGMENT_POINT_LABELS, SECTOR_LABELS, classificationMeta,
+  type CompetencyCode, type JudgmentPoint, type Sector,
+} from './questionTaxonomy';
+import { syncCompetenciesForRows } from './questionClassification';
 
 // ── 스키마 ────────────────────────────────────────────────
 const slotSchema = z.object({
@@ -43,8 +46,12 @@ const gradeSchema = z.enum(['green', 'blue', 'black', '전문인재']);
 const difficultySchema = z.enum(['easy', 'medium', 'hard']);
 const typeSchema = z.enum(['multiple_choice', 'short_answer', 'essay', 'file_upload', 'work_based']);
 
-const sectorSchema = z.enum(['common', 'public', 'private']);
-const judgmentPointSchema = z.enum(['source_check', 'rule_conflict', 'method_choice', 'stop_scope', 'responsibility']);
+// 분류 필드 스키마 — 업로드 대화상자와 세트 JSON 덮어쓰기 검증이 같은 규칙을 쓴다.
+export const competencySchema = z.array(z.enum(COMPETENCY_CODES as [CompetencyCode, ...CompetencyCode[]])).max(3);
+export const sectorSchema = z.enum(Object.keys(SECTOR_LABELS) as [Sector, ...Sector[]]);
+export const trapTypesSchema = z.array(z.string());
+export const judgmentPointsSchema = z.array(z.enum(Object.keys(JUDGMENT_POINT_LABELS) as [JudgmentPoint, ...JudgmentPoint[]]));
+export const cardSchema = z.string().max(40);
 
 const questionSchema = z.object({
   set_order: z.number().int().min(1).optional(),
@@ -56,11 +63,11 @@ const questionSchema = z.object({
   category: categorySchema.optional(),
   grade: gradeSchema.nullable().optional(),
   // 분류: 6대 역량(첫 번째가 주 역량)·분야·판단 함정/포인트·설계 카드. 모르는 함정 값은 classificationMeta 가 버린다.
-  competency: z.array(z.enum(COMPETENCY_CODES as [CompetencyCode, ...CompetencyCode[]])).max(3).optional(),
+  competency: competencySchema.optional(),
   sector: sectorSchema.optional(),
-  trap_types: z.array(z.string()).optional(),
-  judgment_points: z.array(judgmentPointSchema).optional(),
-  card: z.string().max(40).optional(),
+  trap_types: trapTypesSchema.optional(),
+  judgment_points: judgmentPointsSchema.optional(),
+  card: cardSchema.optional(),
   tags: z.array(z.string().max(40)).max(20).default([]),
   allow_file_upload: z.boolean().default(true),
   options: z.array(mcOptionSchema).max(10).nullable().optional(),
@@ -265,6 +272,20 @@ export async function uploadAttachments(
   return out;
 }
 
+/** JSON 문항 → questions.answer_key. 분야는 sector, 없으면 태그(공공/민간), 없으면 common. */
+export function buildUploadAnswerKey(q: any) {
+  return {
+    correct_answer: q.correct_answer ?? null,
+    submission_slots: q.submission_slots ?? null,
+    options: q.options ?? null,
+    tags: q.tags ?? [],
+    category: q.category ?? null,
+    grade: q.grade ?? null,
+    allow_file_upload: q.allow_file_upload ?? true,
+    meta: classificationMeta(q),
+  };
+}
+
 export interface CommitResult {
   set_ids: string[];
   question_ids: string[];
@@ -296,16 +317,7 @@ export async function commitPayload(
 
   // JSON 의 세부 채점정보(슬롯·정답·보기)와 새 스키마에 컬럼이 없는 메타는
   // questions.answer_key(jsonb) 에 담는다. 채점·응시 화면(2단계 이식)이 여기서 읽는다.
-  const buildAnswerKey = (q: any) => ({
-    correct_answer: q.correct_answer ?? null,
-    submission_slots: q.submission_slots ?? null,
-    options: q.options ?? null,
-    tags: q.tags ?? [],
-    category: q.category ?? null,
-    grade: q.grade ?? null,
-    allow_file_upload: q.allow_file_upload ?? true,
-    meta: classificationMeta(q),
-  });
+  const buildAnswerKey = buildUploadAnswerKey;
 
   // question_sets.code 는 CHECK 제약 ^[a-z0-9][a-z0-9_-]{1,48}$ 을 만족해야 한다
   // (ASCII 소문자·숫자·-·_ 만; 한글·대문자·공백 불가). 제목(한글)에서 만들 수 없으므로
@@ -338,12 +350,8 @@ export async function commitPayload(
     const ids = (data || []).map((r: any) => r.id);
     createdQuestionIds.push(...ids);
     // 역량 연결: 저장은 이미 끝났으므로 실패해도 업로드를 되돌리지 않고 모아서 한 번에 알린다.
-    for (let i = 0; i < ids.length; i++) {
-      const codes = qs[i]?.competency;
-      if (!codes || codes.length === 0) continue;
-      const { error: syncErr } = await syncQuestionCompetencies(supabase, ids[i], codes);
-      if (syncErr) syncErrors.push(syncErr);
-    }
+    const warn = await syncCompetenciesForRows(supabase, ids, qs.map((q: any) => q?.competency));
+    if (warn) syncErrors.push(warn);
     if (setId) {
       const items = ids.map((qid: string, i: number) => ({
         set_id: setId,
@@ -384,9 +392,7 @@ export async function commitPayload(
     return {
       set_ids: createdSetIds,
       question_ids: createdQuestionIds,
-      sync_warning: syncErrors.length > 0
-        ? `역량 연결 ${syncErrors.length}건 실패 — 문항은 저장되었습니다. 문항 편집에서 역량을 다시 지정하세요. (${syncErrors[0]})`
-        : null,
+      sync_warning: syncErrors.length > 0 ? syncErrors.join(' / ') : null,
     };
   } catch (err) {
     // best-effort rollback (연결 → 문항 → 세트 순)

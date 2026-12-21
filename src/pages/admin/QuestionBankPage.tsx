@@ -26,7 +26,7 @@ import { QuestionSetUploadDialog } from '@/components/question-bank/QuestionSetU
 import { AiGenerateDialog } from '@/components/question-bank/AiGenerateDialog';
 import { SetManageSection } from '@/components/question-bank/SetManageSection';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { downloadTemplate, parseFile } from '@/lib/questionBulkUpload';
+import { downloadTemplate, parseFile, buildAnswerKey, mergeAnswerKey } from '@/lib/questionBulkUpload';
 import {
   categoryColors,
   difficultyLabels,
@@ -36,8 +36,8 @@ import {
 } from '@/components/question-bank/questionTypes';
 import { TagFilterPopover, collectTagStats } from '@/components/question-bank/TagControls';
 import { deriveMetaTags, mergeTags } from '@/lib/questionTags';
-import { parseSector, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
-import { competencyCodesFromLinks, syncQuestionCompetencies } from '@/lib/questionClassification';
+import { parseSector, SECTOR_LABELS, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
+import { competencyCodesFromLinks, syncCompetenciesForRows } from '@/lib/questionClassification';
 
 const defaultNewQuestion = {
   competencyCodes: [] as CompetencyCode[],
@@ -226,14 +226,15 @@ export default function QuestionBankPage() {
     URL.revokeObjectURL(a.href);
   };
   const handleExportXlsx = () => {
-    const headers = ['문제코드', '카테고리', '등급', '난이도', '유형', '문제내용', '배점', '태그', '파일업로드허용', '보기1', '보기2', '보기3', '보기4', '보기5', '정답'];
+    const headers = ['문제코드', '역량', '분야', '카테고리', '등급', '난이도', '유형', '문제내용', '배점', '태그', '파일업로드허용', '보기1', '보기2', '보기3', '보기4', '보기5', '정답'];
     const gradeMap: Record<string, string> = { green: '그린', blue: '블루', black: '블랙', '전문인재': '전문인재' };
     const diffMap: Record<string, string> = { easy: '하', medium: '중', hard: '상' };
     const typeMap: Record<string, string> = { essay: '서술형', short_answer: '단답형', multiple_choice: '객관식', file_upload: '실기형', work_based: '작업형' };
     const rows = filtered.map(q => {
       const opts = (q.options as any[]) || [];
       return [
-        q.code || '', q.category, gradeMap[q.grade] || '', diffMap[q.difficulty] || q.difficulty,
+        q.code || '', (q.competencyCodes || []).join(', '), q.sector ? SECTOR_LABELS[q.sector as Sector] : '',
+        q.category, gradeMap[q.grade] || '', diffMap[q.difficulty] || q.difficulty,
         typeMap[q.type] || q.type, q.content, q.max_score,
         (q.tags || []).join(','), q.allow_file_upload ? 'O' : '',
         opts[0]?.text || '', opts[1]?.text || '', opts[2]?.text || '', opts[3]?.text || '', opts[4]?.text || '',
@@ -241,7 +242,7 @@ export default function QuestionBankPage() {
       ];
     });
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-    ws['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 40 }, { wch: 6 }, { wch: 15 }, { wch: 12 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 8 }];
+    ws['!cols'] = [{ wch: 12 }, { wch: 16 }, { wch: 8 }, { wch: 14 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 40 }, { wch: 6 }, { wch: 15 }, { wch: 12 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 8 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '문제은행');
     XLSX.writeFile(wb, `문제은행_${filtered.length}건.xlsx`);
@@ -443,7 +444,9 @@ export default function QuestionBankPage() {
     setBulkUploading(true);
     try {
       const parsed = await parseFile(file);
-      const warnings = (parsed as any)._warnings as string[] | undefined;
+      const allNotes = ((parsed as any)._warnings as string[] | undefined) ?? [];
+      const skippedRows = (((parsed as any)._rowErrors as string[] | undefined) ?? []).length;
+      const warnCount = allNotes.length - skippedRows;
 
       // 새 스키마(points + answer_key jsonb + code 컬럼)로 매핑.
       // tags/options/correct_answer/allow_file_upload 와 분류 meta 는 answer_key 안에.
@@ -455,30 +458,8 @@ export default function QuestionBankPage() {
         difficulty: q.difficulty as any,
         points: q.max_score,
         attachments: (q.attachments || []) as any,
-        answer_key: {
-          category: q.category ?? null,
-          grade: q.grade ?? null,
-          tags: q.tags ?? [],
-          options: q.options ?? null,
-          correct_answer: q.correct_answer ?? null,
-          allow_file_upload: q.allow_file_upload ?? false,
-          meta: { sector: q.sector },
-        } as any,
+        answer_key: buildAnswerKey(q) as any,
       });
-
-      // 덮어쓰기: 기존 answer_key 에 새 값을 합친다(category·grade·meta 의 다른 항목은 보존).
-      const mergeAnswerKey = (existing: Record<string, any> | null, q: typeof parsed[number], row: ReturnType<typeof toRow>) => {
-        const prev = existing ?? {};
-        const { category, grade, meta: newMeta, ...newKeys } = row.answer_key as Record<string, any>;
-        const prevMeta = prev.meta && typeof prev.meta === 'object' && !Array.isArray(prev.meta) ? prev.meta : {};
-        return {
-          ...prev,
-          ...newKeys,
-          ...(q.category ? { category } : {}),
-          ...(q.grade ? { grade } : {}),
-          meta: { ...prevMeta, ...(q.sectorExplicit || !prevMeta.sector ? newMeta : {}) },
-        };
-      };
 
       // Split rows by code presence and look up existing codes for overwrite
       const withCode = parsed.filter(q => q.code);
@@ -501,7 +482,7 @@ export default function QuestionBankPage() {
         const row = toRow(q);
         const hit = q.code ? existingByCode.get(q.code) : undefined;
         if (hit) {
-          updates.push({ id: hit.id, row: { ...row, answer_key: mergeAnswerKey(hit.answer_key, q, row) }, codes: q.competencyCodes });
+          updates.push({ id: hit.id, row: { ...row, answer_key: mergeAnswerKey(hit.answer_key, q) }, codes: q.competencyCodes });
         } else {
           insertRows.push({ ...row, org_id: activeOrgId, visibility: 'org' });
           insertCodes.push(q.competencyCodes);
@@ -510,22 +491,19 @@ export default function QuestionBankPage() {
 
       // 역량 연결은 저장이 끝난 뒤에 맞춘다. 실패해도 업로드는 중단하지 않고 한 번만 알린다.
       // 역량 칸이 빈 행은 기존 연결을 건드리지 않는다.
-      const syncErrors: string[] = [];
-      const syncCodes = async (id: string, codes: CompetencyCode[]) => {
-        if (codes.length === 0) return;
-        const { error: syncErr } = await syncQuestionCompetencies(supabase, id, codes);
-        if (syncErr) syncErrors.push(syncErr);
-      };
+      const syncWarnings: string[] = [];
 
       if (insertRows.length > 0) {
         const { data: inserted, error } = await supabase.from('questions').insert(insertRows).select('id');
         if (error) throw error;
-        for (let i = 0; i < (inserted || []).length; i++) await syncCodes(inserted![i].id, insertCodes[i] ?? []);
+        const w = await syncCompetenciesForRows(supabase, (inserted || []).map((r: { id: string }) => r.id), insertCodes);
+        if (w) syncWarnings.push(w);
       }
       for (const u of updates) {
         const { error } = await supabase.from('questions').update(u.row).eq('id', u.id);
         if (error) throw error;
-        await syncCodes(u.id, u.codes);
+        const w = await syncCompetenciesForRows(supabase, [u.id], [u.codes]);
+        if (w) syncWarnings.push(w);
       }
 
       fetchQuestions();
@@ -535,12 +513,15 @@ export default function QuestionBankPage() {
       ].filter(Boolean).join(' / ') || '0개';
       toast({
         title: `일괄 등록 완료 — ${parts}`,
-        description: warnings?.length ? `⚠️ ${warnings.length}건의 행 오류·경고가 있습니다` : undefined,
+        description: [
+          skippedRows > 0 ? `${skippedRows}개 행 건너뜀` : '',
+          warnCount > 0 ? `${warnCount}건 경고` : '',
+        ].filter(Boolean).join(' · ') || undefined,
       });
-      if (syncErrors.length > 0) {
+      if (syncWarnings.length > 0) {
         toast({
           title: '역량 연결 일부 실패',
-          description: `${syncErrors.length}건 실패 — 문항은 저장되었습니다. 문항 편집에서 역량을 다시 지정하세요. (${syncErrors[0]})`,
+          description: syncWarnings.join(' / '),
           variant: 'destructive',
         });
       }

@@ -85,6 +85,31 @@ export function competencyCodesFromLinks(
 }
 
 /**
+ * 저장이 끝난 문항들의 역량 연결을 한꺼번에 맞춘다(ids[i] ↔ codesList[i]). 던지지 않는다.
+ * 빈·null 항목은 건드리지 않는다. 길이가 다르면 아무것도 쓰지 않고 경고만 돌려준다.
+ * 실패는 모아서 경고 문자열 하나로 돌려준다(저장된 문항은 그대로).
+ */
+export async function syncCompetenciesForRows(
+  client: SupabaseClient,
+  ids: string[],
+  codesList: (CompetencyCode[] | null | undefined)[],
+): Promise<string | null> {
+  if (ids.length !== codesList.length) {
+    return `역량 연결을 건너뜀 — 저장된 문항 수(${ids.length})와 역량 목록 수(${codesList.length})가 다릅니다. 문항 편집에서 역량을 지정하세요.`;
+  }
+  const errors: string[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const codes = codesList[i];
+    if (!codes || codes.length === 0) continue;
+    const { error } = await syncQuestionCompetencies(client, ids[i], codes);
+    if (error) errors.push(error);
+  }
+  return errors.length > 0
+    ? `역량 연결 ${errors.length}건 실패 — 문항은 저장되었습니다. 문항 편집에서 역량을 다시 지정하세요. (${errors[0]})`
+    : null;
+}
+
+/**
  * 문항의 6대 역량 연결을 codes 와 같게 맞춘다(첫 코드 가중치 1, 나머지 0.5). 던지지 않는다.
  * 순서: 조회 → upsert → 나머지 삭제. upsert 가 실패하면 아무것도 바뀌지 않고, 삭제가 실패하면 연결이 남을 뿐 빠지지 않는다.
  */

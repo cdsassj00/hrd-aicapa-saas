@@ -16,8 +16,8 @@ import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { toDbQuestion } from '@/lib/questionShape';
-import { syncQuestionCompetencies } from '@/lib/questionClassification';
-import { isCompetencyCode, type CompetencyCode } from '@/lib/questionTaxonomy';
+import { syncCompetenciesForRows } from '@/lib/questionClassification';
+import { competencySchema, sectorSchema, trapTypesSchema, judgmentPointsSchema, cardSchema } from '@/lib/questionSetUpload';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { GradeBadge } from '@/components/GradeBadge';
@@ -623,6 +623,15 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
         if (q.tags != null && !Array.isArray(q.tags)) {
           errs.push(`[${p}.tags] 배열이어야 합니다.`);
         }
+        // 분류 필드: 업로드 대화상자와 같은 규칙(zod)으로 검사해 조용히 버려지는 값이 없게 한다.
+        for (const [key, schema] of [
+          ['competency', competencySchema], ['sector', sectorSchema], ['trap_types', trapTypesSchema],
+          ['judgment_points', judgmentPointsSchema], ['card', cardSchema],
+        ] as const) {
+          if (q[key] == null) continue;
+          const r = (schema as any).safeParse(q[key]);
+          if (!r.success) errs.push(`[${p}.${key}] ${r.error.issues[0]?.message ?? '올바르지 않은 값입니다.'} (현재: ${JSON.stringify(q[key])})`);
+        }
 
         // 객관식 검증
         if (q.type === 'multiple_choice') {
@@ -751,21 +760,17 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
       }
 
       // 역량 연결: 문항은 이미 저장됐으므로 실패해도 중단하지 않고 한 번만 알린다.
-      const syncErrors: string[] = [];
-      const insertedIds = (inserted || []).map((r: { id: string }) => r.id);
-      for (let i = 0; i < insertedIds.length; i++) {
-        const codes: CompetencyCode[] = (Array.isArray(parsed.questions[i]?.competency) ? parsed.questions[i].competency : [])
-          .filter(isCompetencyCode);
-        if (codes.length === 0) continue;
-        const { error: syncErr } = await syncQuestionCompetencies(supabase, insertedIds[i], codes);
-        if (syncErr) syncErrors.push(syncErr);
-      }
+      const syncWarning = await syncCompetenciesForRows(
+        supabase,
+        (inserted || []).map((r: { id: string }) => r.id),
+        parsed.questions.map((q: any) => q?.competency),
+      );
 
       toast({ title: 'JSON 덮어쓰기 완료', description: `문제 ${rows.length}개 재생성됨` });
-      if (syncErrors.length > 0) {
+      if (syncWarning) {
         toast({
           title: '역량 연결 일부 실패',
-          description: `${syncErrors.length}건 실패 — 문항은 저장되었습니다. 문항 편집에서 역량을 다시 지정하세요. (${syncErrors[0]})`,
+          description: syncWarning,
           variant: 'destructive',
         });
       }

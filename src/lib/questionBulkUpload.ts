@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { classificationMeta, isCompetencyCode, type CompetencyCode, type Sector } from './questionTaxonomy';
+import { SECTOR_LABELS, classificationMeta, isCompetencyCode, type CompetencyCode, type Sector } from './questionTaxonomy';
 
 export interface ParsedAttachment {
   name: string;
@@ -14,7 +14,7 @@ export interface ParsedQuestion {
   grade: string | null;
   competencyCodes: CompetencyCode[];
   sector: Sector;
-  /** 분야 칸이나 공공/민간 태그로 정해진 값인지(아니면 기본 common). 덮어쓰기 때 기존 분야를 지키는 데 쓴다. */
+  /** 분야 칸에 값이 있었는지. 덮어쓰기에서 기존 분야를 바꿔도 되는 경우는 이때뿐이다(칸이 비면 sector 는 태그 규칙·common 으로 채운 값). */
   sectorExplicit: boolean;
   difficulty: string;
   type: string;
@@ -49,10 +49,10 @@ const TYPE_MAP: Record<string, string> = {
   practical: 'file_upload', task: 'work_based',
 };
 
-const SECTOR_MAP: Record<string, Sector> = {
-  '공통': 'common', '공공': 'public', '민간': 'private',
-  common: 'common', public: 'public', private: 'private',
-};
+// 한글 라벨(공통/공공/민간)과 저장값(common/public/private) 모두 허용 — 분류 기준 모듈에서 파생.
+const SECTOR_MAP: Record<string, Sector> = Object.fromEntries(
+  (Object.keys(SECTOR_LABELS) as Sector[]).flatMap(k => [[SECTOR_LABELS[k], k], [k, k]]),
+);
 
 const MAX_COMPETENCIES = 3;
 
@@ -60,6 +60,41 @@ const GRADE_MAP: Record<string, string> = {
   '그린': 'green', '블루': 'blue', '블랙': 'black', '전문인재': '전문인재',
   green: 'green', blue: 'blue', black: 'black',
 };
+
+/** 파싱된 행 → questions.answer_key(신규 등록용). 분류는 meta.sector 에만 둔다. */
+export function buildAnswerKey(q: Pick<ParsedQuestion, 'category' | 'grade' | 'tags' | 'options' | 'correct_answer' | 'allow_file_upload' | 'sector'>) {
+  return {
+    category: q.category ?? null,
+    grade: q.grade ?? null,
+    tags: q.tags ?? [],
+    options: q.options ?? null,
+    correct_answer: q.correct_answer ?? null,
+    allow_file_upload: q.allow_file_upload ?? false,
+    meta: { sector: q.sector } as Record<string, unknown>,
+  };
+}
+
+/**
+ * 같은 코드의 기존 문항을 덮어쓸 때의 answer_key. 기존 키(submission_slots·meta 의 trap_types/card/level 등)는 두고
+ * 이 파일이 다루는 키만 바꾼다.
+ * - category·grade: 파일에 값이 있을 때만 바꾼다.
+ * - meta.sector: 분야 칸에 값이 있을 때만 바꾼다. 칸이 비면 기존 분야를 지키고, 기존에 분야가 없으면 태그 규칙·common 값을 쓴다.
+ */
+export function mergeAnswerKey(
+  existing: Record<string, any> | null | undefined,
+  q: Parameters<typeof buildAnswerKey>[0] & Pick<ParsedQuestion, 'sectorExplicit'>,
+): Record<string, any> {
+  const prev = existing ?? {};
+  const { category, grade, meta: newMeta, ...newKeys } = buildAnswerKey(q);
+  const prevMeta = prev.meta && typeof prev.meta === 'object' && !Array.isArray(prev.meta) ? prev.meta : {};
+  return {
+    ...prev,
+    ...newKeys,
+    ...(q.category ? { category } : {}),
+    ...(q.grade ? { grade } : {}),
+    meta: { ...prevMeta, ...(q.sectorExplicit || !prevMeta.sector ? newMeta : {}) },
+  };
+}
 
 export function generateTemplate(): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
@@ -284,7 +319,7 @@ export function parseRows(rows: any[][]): ParsedQuestion[] {
       category: rawCat || null,
       competencyCodes,
       sector: sector ?? tagSector,
-      sectorExplicit: !!sector || tagSector !== 'common',
+      sectorExplicit: !!sector,
       grade,
       difficulty,
       type,
@@ -306,8 +341,9 @@ export function parseRows(rows: any[][]): ParsedQuestion[] {
 
   const notes = [...errors, ...warnings];
   if (notes.length > 0) {
-    // Partial success — attach row errors/warnings as a property
+    // Partial success — _warnings 는 행 오류 + 경고 전체, _rowErrors 는 건너뛴 행의 오류만.
     (questions as any)._warnings = notes;
+    (questions as any)._rowErrors = errors;
   }
 
   return questions;
