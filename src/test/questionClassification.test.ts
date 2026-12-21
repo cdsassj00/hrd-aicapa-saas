@@ -5,9 +5,9 @@ const base = { type: 'multiple_choice', content: '지문', difficulty: 'easy' as
   options: [{ id: 'a', text: '보기', is_correct: true }], correct_answer: 'x', tags: ['민간'],
   competencyCodes: ['CAP.E' as const], sector: 'private' as const };
 
-// from(table) 체인(select/eq/in/not/delete/upsert)을 기록하는 작은 가짜 클라이언트.
-function fakeClient(calls: unknown[], competencyRows: { id: string; code: string }[]) {
-  const chain = (table: string, op: string, payload?: unknown) => {
+// from(table) 체인(select/eq/is/in/not/delete/upsert)을 기록하는 작은 가짜 클라이언트.
+function fakeClient(calls: unknown[][], competencyRows: { id: string; code: string }[]) {
+  const chain = (table: string, op: string) => {
     const c: any = {
       eq: (...a: unknown[]) => { calls.push([table, op, 'eq', ...a]); return c; },
       is: (...a: unknown[]) => { calls.push([table, op, 'is', ...a]); return c; },
@@ -16,14 +16,13 @@ function fakeClient(calls: unknown[], competencyRows: { id: string; code: string
       then: (res: (v: unknown) => void) =>
         res({ data: table === 'competencies' ? competencyRows : null, error: null }),
     };
-    if (payload !== undefined) calls.push([op, payload]);
     return c;
   };
   return {
     from: (table: string) => ({
-      select: () => chain(table, 'select'),
-      delete: () => chain(table, 'delete'),
-      upsert: (rows: unknown) => chain(table, 'upsert', rows),
+      select: (cols: string) => { calls.push([table, 'select', cols]); return chain(table, 'select'); },
+      delete: () => { calls.push([table, 'delete']); return chain(table, 'delete'); },
+      upsert: (rows: unknown, opts: unknown) => { calls.push([table, 'upsert', rows, opts]); return chain(table, 'upsert'); },
     }),
   };
 }
@@ -51,6 +50,10 @@ it('validateClassification', () => {
   expect(validateClassification({ competencyCodes: ['CAP.A'], sector: 'common' })).toBeNull();
 });
 
+it('classificationMeta: 프로토타입 키는 함정 유형이 아니다', () => {
+  expect(classificationMeta({ trap_types: ['constructor', '__proto__', 'overclaim'] }).trap_types).toEqual(['overclaim']);
+});
+
 it('classificationMeta 는 유효한 값만', () => {
   expect(classificationMeta({ tags: ['공공'], trap_types: ['overclaim', 'nope'], judgment_points: ['stop_scope', 'zz'], card: 'IMP-1' }))
     .toEqual({ sector: 'public', trap_types: ['overclaim'], judgment_points: ['stop_scope'], card: 'IMP-1' });
@@ -58,24 +61,39 @@ it('classificationMeta 는 유효한 값만', () => {
 });
 
 describe('syncQuestionCompetencies', () => {
-  it('다른 연결은 지우고 가중치 1·0.5 로 upsert', async () => {
-    const calls: unknown[] = [];
-    const client = fakeClient(calls, [{ id: 'c-e', code: 'CAP.E' }, { id: 'c-f', code: 'CAP.F' }]);
-    const r = await syncQuestionCompetencies(client as never, 'q1', ['CAP.E', 'CAP.F']);
+  const rows2 = [{ id: 'c-e', code: 'CAP.E' }, { id: 'c-f', code: 'CAP.F' }];
+  it('조회 → upsert → 나머지 삭제 순서로, 조건을 모두 건다', async () => {
+    const calls: unknown[][] = [];
+    const r = await syncQuestionCompetencies(fakeClient(calls, rows2) as never, 'q1', ['CAP.E', 'CAP.F', 'CAP.E']);
     expect(r.error).toBeNull();
-    expect(calls).toContainEqual(['upsert', [
-      { question_id: 'q1', competency_id: 'c-e', weight: 1 },
-      { question_id: 'q1', competency_id: 'c-f', weight: 0.5 },
-    ]]);
-    expect(calls.some((c) => Array.isArray(c) && c[1] === 'delete' && c[2] === 'not')).toBe(true);
-    expect(calls).toContainEqual(['competencies', 'select', 'is', 'competency_frameworks.org_id', null]);
+    expect(calls).toEqual([
+      ['competencies', 'select', 'id, code, competency_frameworks!inner(code, org_id)'],
+      ['competencies', 'select', 'eq', 'competency_frameworks.code', 'ai-competency-6'],
+      ['competencies', 'select', 'is', 'competency_frameworks.org_id', null],
+      ['competencies', 'select', 'in', 'code', ['CAP.E', 'CAP.F']],
+      ['question_competencies', 'upsert', [
+        { question_id: 'q1', competency_id: 'c-e', weight: 1 },
+        { question_id: 'q1', competency_id: 'c-f', weight: 0.5 },
+      ], { onConflict: 'question_id,competency_id' }],
+      ['question_competencies', 'delete'],
+      ['question_competencies', 'delete', 'eq', 'question_id', 'q1'],
+      ['question_competencies', 'delete', 'not', 'competency_id', 'in', '(c-e,c-f)'],
+    ]);
   });
   it('코드가 비면 이 문항의 연결을 모두 지운다', async () => {
-    const calls: unknown[] = [];
+    const calls: unknown[][] = [];
     const r = await syncQuestionCompetencies(fakeClient(calls, []) as never, 'q1', []);
     expect(r.error).toBeNull();
-    expect(calls.some((c) => Array.isArray(c) && c[0] === 'question_competencies' && c[1] === 'delete')).toBe(true);
-    expect(calls.some((c) => Array.isArray(c) && c[0] === 'upsert')).toBe(false);
+    expect(calls).toEqual([
+      ['question_competencies', 'delete'],
+      ['question_competencies', 'delete', 'eq', 'question_id', 'q1'],
+    ]);
+  });
+  it('찾은 id 가 코드보다 적으면 쓰기 전에 오류', async () => {
+    const calls: unknown[][] = [];
+    const r = await syncQuestionCompetencies(fakeClient(calls, [rows2[0]]) as never, 'q1', ['CAP.E', 'CAP.F']);
+    expect(r.error).toBeTruthy();
+    expect(calls.some((c) => c[1] === 'upsert' || c[1] === 'delete')).toBe(false);
   });
   it('던지지 않고 오류 문자열을 돌려준다', async () => {
     const r = await syncQuestionCompetencies({ from: () => { throw new Error('boom'); } } as never, 'q1', ['CAP.A']);

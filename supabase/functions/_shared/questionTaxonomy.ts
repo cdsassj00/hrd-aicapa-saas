@@ -1,9 +1,9 @@
-import { TRAP_TYPES, type TrapType } from "./judgmentTraps.ts";
-
 // 문항 분류 기준(순수 모듈, 외부 의존성 없음 — Deno·Vite 공용).
 // 축(Axis)은 저장하지 않고 도출한다(설계 §5-1): meta.axis 라벨이 있으면 그것,
 // 없으면 6대 역량 연결(question_competencies)에서 가중치 최대 역량의 축.
 // 문항에는 등급을 두지 않는다. 난이도는 easy/medium/hard 만 쓴다.
+
+import { TRAP_TYPES, type TrapType } from './judgmentTraps.ts';
 
 export type CompetencyCode = 'CAP.A' | 'CAP.B' | 'CAP.C' | 'CAP.D' | 'CAP.E' | 'CAP.F' | 'LIT';
 
@@ -136,13 +136,13 @@ export function classificationMeta(input: {
     sector: sectorFromInput(input),
   };
   if (Array.isArray(input.trap_types)) {
-    const v = input.trap_types.filter((t): t is TrapType => typeof t === "string" && t in TRAP_TYPES);
+    const v = input.trap_types.filter((t): t is TrapType => typeof t === 'string' && Object.prototype.hasOwnProperty.call(TRAP_TYPES, t));
     if (v.length > 0) out.trap_types = v;
   }
   if (Array.isArray(input.judgment_points)) {
     const v = input.judgment_points.filter((t): t is JudgmentPoint => JUDGMENT_POINTS.includes(t as JudgmentPoint));
     if (v.length > 0) out.judgment_points = v;
   }
-  if (typeof input.card === "string" && input.card.trim() !== "") out.card = input.card.trim();
+  if (typeof input.card === 'string' && input.card.trim() !== '') out.card = input.card.trim();
   return out;
 }

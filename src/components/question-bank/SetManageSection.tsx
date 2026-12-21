@@ -89,10 +89,14 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
 
   // 원행에는 편집 화면이 쓰는 값(배점·역량 등)이 없어 변환해서 연다.
   const openEditor = async (q: any) => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('question_competencies')
       .select('weight, competencies(code)')
       .eq('question_id', q.id);
+    if (error) {
+      toast({ title: '역량 정보를 불러오지 못했습니다', description: error.message, variant: 'destructive' });
+      return;
+    }
     setEditQ(editorQuestionFromRow({ ...q, question_competencies: data ?? [] }));
   };
 

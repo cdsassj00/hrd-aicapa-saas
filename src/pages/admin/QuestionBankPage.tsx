@@ -36,7 +36,8 @@ import {
 } from '@/components/question-bank/questionTypes';
 import { TagFilterPopover, collectTagStats } from '@/components/question-bank/TagControls';
 import { deriveMetaTags, mergeTags } from '@/lib/questionTags';
-import { isCompetencyCode, parseSector, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
+import { parseSector, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
+import { competencyCodesFromLinks } from '@/lib/questionClassification';
 
 const defaultNewQuestion = {
   competencyCodes: [] as CompetencyCode[],
@@ -72,10 +73,7 @@ const SortBtn = ({ k, label, sortKey, sortDir, onToggle }: {
 function normalizeQuestion(q: any) {
   const ak = (q && q.answer_key) || {};
   const { question_competencies, ...rest } = q || {};
-  const competencyCodes: CompetencyCode[] = ((question_competencies || []) as { weight?: number | null; competencies?: { code?: string } | null }[])
-    .filter(qc => isCompetencyCode(qc?.competencies?.code))
-    .sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1))
-    .map(qc => qc.competencies!.code as CompetencyCode);
+  const competencyCodes = competencyCodesFromLinks(question_competencies);
   const competencyNames: string[] = ((question_competencies || []) as { competencies?: { name?: string } | null }[])
     .map(qc => qc?.competencies?.name ?? '')
     .filter(Boolean);
@@ -126,7 +124,7 @@ export default function QuestionBankPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const { toast } = useToast();
-  const { activeOrgId } = useAuth();
+  const { activeOrgId, isPlatformAdmin } = useAuth();
 
   const GUIDE_TEXT = `[문제은행 업로드 형식 안내]
 
@@ -724,7 +722,9 @@ export default function QuestionBankPage() {
                 <TableCell className="py-2">
                   <div className="flex gap-1">
                     <Button variant="ghost" size="icon" className="h-7 w-7" title="응시자 미리보기" onClick={() => setPreviewQ(q)}><Eye className="h-3.5 w-3.5" /></Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditQ({ ...q }); setEditOpen(true); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                    {(q.org_id != null || isPlatformAdmin) && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditQ({ ...q }); setEditOpen(true); }}><Pencil className="h-3.5 w-3.5" /></Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(q.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
                   </div>
                 </TableCell>

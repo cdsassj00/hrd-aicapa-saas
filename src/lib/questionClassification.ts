@@ -28,10 +28,7 @@ const FRAMEWORK_CODE = 'ai-competency-6';
 export function editorQuestionFromRow(row: Record<string, any>) {
   const ak = (row.answer_key ?? {}) as Record<string, any>;
   const { question_competencies, ...rest } = row;
-  const competencyCodes: CompetencyCode[] = ((question_competencies ?? []) as { weight?: number | null; competencies?: { code?: string } | null }[])
-    .filter((qc) => isCompetencyCode(qc?.competencies?.code))
-    .sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1))
-    .map((qc) => qc.competencies!.code as CompetencyCode);
+  const competencyCodes = competencyCodesFromLinks(question_competencies);
   return {
     ...rest,
     max_score: row.points ?? 0,
@@ -77,38 +74,58 @@ export function buildQuestionWrite(q: EditorQuestion, existingAnswerKey: Record<
   };
 }
 
-/** 문항의 6대 역량 연결을 codes 와 같게 맞춘다(첫 코드 가중치 1, 나머지 0.5). 던지지 않는다. */
+/** 역량 연결 행 → 유효한 코드만, 가중치 높은 순. */
+export function competencyCodesFromLinks(
+  links: { weight?: number | null; competencies?: { code?: string } | null }[] | null | undefined,
+): CompetencyCode[] {
+  return (links ?? [])
+    .filter((qc) => isCompetencyCode(qc?.competencies?.code))
+    .sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1))
+    .map((qc) => qc.competencies!.code as CompetencyCode);
+}
+
+/**
+ * 문항의 6대 역량 연결을 codes 와 같게 맞춘다(첫 코드 가중치 1, 나머지 0.5). 던지지 않는다.
+ * 순서: 조회 → upsert → 나머지 삭제. upsert 가 실패하면 아무것도 바뀌지 않고, 삭제가 실패하면 연결이 남을 뿐 빠지지 않는다.
+ */
 export async function syncQuestionCompetencies(
   client: SupabaseClient,
   questionId: string,
-  codes: CompetencyCode[],
+  codesInput: CompetencyCode[],
 ): Promise<{ error: string | null }> {
   try {
-    let ids: { id: string; code: string }[] = [];
-    if (codes.length > 0) {
-      const { data, error } = await client
-        .from('competencies')
-        .select('id, code, competency_frameworks!inner(code)')
-        .eq('competency_frameworks.code', FRAMEWORK_CODE)
-        .is('competency_frameworks.org_id', null)
-        .in('code', codes);
-      if (error) return { error: error.message };
-      ids = (data ?? []) as { id: string; code: string }[];
+    const codes = [...new Set(codesInput)];
+    if (codes.length === 0) {
+      const { error } = await client.from('question_competencies').delete().eq('question_id', questionId);
+      return { error: error ? error.message : null };
     }
-    const keep = ids.map((r) => r.id);
-    let del = client.from('question_competencies').delete().eq('question_id', questionId);
-    if (keep.length > 0) del = del.not('competency_id', 'in', `(${keep.join(',')})`);
-    const { error: delErr } = await del;
-    if (delErr) return { error: delErr.message };
-    const rows = codes.flatMap((code, i) => {
-      const hit = ids.find((r) => r.code === code);
-      return hit ? [{ question_id: questionId, competency_id: hit.id, weight: i === 0 ? 1 : 0.5 }] : [];
-    });
-    if (rows.length > 0) {
-      const { error } = await client.from('question_competencies').upsert(rows, { onConflict: 'question_id,competency_id' });
-      if (error) return { error: error.message };
+    const { data, error } = await client
+      .from('competencies')
+      .select('id, code, competency_frameworks!inner(code, org_id)')
+      .eq('competency_frameworks.code', FRAMEWORK_CODE)
+      .is('competency_frameworks.org_id', null)
+      .in('code', codes);
+    if (error) return { error: error.message };
+    const ids = (data ?? []) as { id: string; code: string }[];
+    if (codes.some((c) => !ids.some((r) => r.code === c))) {
+      return { error: '6대 역량 코드를 찾을 수 없습니다' };
     }
-    return { error: null };
+    const rows = codes.map((code, i) => ({
+      question_id: questionId,
+      competency_id: ids.find((r) => r.code === code)!.id,
+      weight: i === 0 ? 1 : 0.5,
+    }));
+    const { error: upErr } = await client
+      .from('question_competencies')
+      .upsert(rows, { onConflict: 'question_id,competency_id' });
+    if (upErr) return { error: upErr.message };
+    const keep = rows.map((r) => r.competency_id);
+    const { error: delErr } = await client
+      .from('question_competencies')
+      .delete()
+      .eq('question_id', questionId)
+      .not('competency_id', 'in', `(${keep.join(',')})`);
+    return { error: delErr ? delErr.message : null };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

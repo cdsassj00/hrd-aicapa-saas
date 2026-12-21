@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { buildQuestionWrite, syncQuestionCompetencies, validateClassification, type EditorQuestion } from '@/lib/questionClassification';
 import {
-  AXIS_LABELS, COMPETENCY_CODES, COMPETENCY_LABELS, SECTOR_LABELS, isCompetencyCode, primaryAxis,
+  AXIS_LABELS, COMPETENCY_CODES, COMPETENCY_LABELS, SECTOR_LABELS, isCompetencyCode, primaryAxis, sectorFromInput,
   type CompetencyCode, type Sector,
 } from '@/lib/questionTaxonomy';
 
@@ -137,7 +137,7 @@ export function QuestionEditDialog({ open, onOpenChange, editQ, setEditQ, onSave
   const codes: CompetencyCode[] = Array.isArray(editQ.competencyCodes) ? editQ.competencyCodes.filter(isCompetencyCode) : [];
   const primaryCode = codes[0] ?? '';
   const secondaryCode = codes[1] ?? 'none';
-  const sector: Sector = editQ.sector ?? 'common';
+  const sector: Sector = editQ.sector ?? sectorFromInput({ sector: editQ.sector, tags: editQ.tags });
   const setCodes = (primary: string, secondary: string) => {
     const next: CompetencyCode[] = [];
     if (isCompetencyCode(primary)) next.push(primary);
@@ -161,10 +161,13 @@ export function QuestionEditDialog({ open, onOpenChange, editQ, setEditQ, onSave
     const row = buildQuestionWrite(eq, editQ.answer_key ?? null);
     const diffKeys = ['code', 'content', 'difficulty', 'type', 'points', 'answer_key', 'attachments'];
 
+    if (!editQ.id && !orgId) { toast({ title: '조직을 먼저 선택하세요', variant: 'destructive' }); return; }
+
     let questionId: string;
     if (editQ.id) {
-      const { error } = await supabase.from('questions').update(row as any).eq('id', editQ.id);
+      const { data: updated, error } = await supabase.from('questions').update(row as any).eq('id', editQ.id).select('id');
       if (error) { toast({ title: '수정 실패', description: error.message, variant: 'destructive' }); return; }
+      if (!updated || updated.length === 0) { toast({ title: '이 문항을 수정할 권한이 없습니다', variant: 'destructive' }); return; }
       questionId = editQ.id;
       const orig = originalRef.current;
       const before = orig ? buildQuestionWrite({ ...orig, submission_slots: orig.submission_slots ?? null }, orig.answer_key ?? null) : null;
