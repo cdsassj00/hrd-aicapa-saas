@@ -24,6 +24,9 @@ import { QuestionEditDialog } from './QuestionEditDialog';
 import ApplicantPreviewDialog from './ApplicantPreviewDialog';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useAuth } from '@/contexts/AuthContext';
+import { editorQuestionFromRow } from '@/lib/questionClassification';
+import { isCompetencyCode, type CompetencyCode } from '@/lib/questionTaxonomy';
 
 const mdProseClass = 'prose prose-sm max-w-none prose-p:my-1 prose-headings:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0 prose-pre:my-1 prose-code:text-[12px] prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none';
 
@@ -55,6 +58,7 @@ const slotTypeColors: Record<string, string> = {
 };
 
 export function SetManageSection({ refreshKey }: { refreshKey: number }) {
+  const { activeOrgId } = useAuth();
   const [sets, setSets] = useState<any[]>([]);
   const [questionsBySet, setQuestionsBySet] = useState<Record<string, any[]>>({});
   const [loading, setLoading] = useState(true);
@@ -83,6 +87,19 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
 
   const toggleSet = (id: string) => setExpandedSets(p => ({ ...p, [id]: !p[id] }));
   const toggleQuestion = (id: string) => setExpandedQuestions(p => ({ ...p, [id]: !p[id] }));
+
+  // 원행에는 편집 화면이 쓰는 값(배점·역량 등)이 없어 변환해서 연다.
+  const openEditor = async (q: any) => {
+    const { data } = await supabase
+      .from('question_competencies')
+      .select('weight, competencies(code)')
+      .eq('question_id', q.id);
+    const codes = ((data ?? []) as any[])
+      .filter(r => isCompetencyCode(r?.competencies?.code))
+      .sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1))
+      .map(r => r.competencies.code as CompetencyCode);
+    setEditQ(editorQuestionFromRow(q, codes));
+  };
 
   const fetchAll = async () => {
     setLoading(true);
@@ -947,7 +964,7 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
                                   variant="outline"
                                   size="sm"
                                   className="h-7 text-[11px] gap-1"
-                                  onClick={() => setEditQ({ ...q })}
+                                  onClick={() => openEditor(q)}
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                   문제 편집
@@ -1097,7 +1114,7 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
                           variant="outline"
                           size="sm"
                           className="h-7 text-[11px] gap-1 ml-auto"
-                          onClick={() => setEditQ({ ...q })}
+                          onClick={() => openEditor(q)}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           편집
@@ -1446,6 +1463,7 @@ attachments   : 위 attachments 와 동일 구조
           editQ={editQ}
           setEditQ={(fn) => setEditQ((p: any) => fn(p))}
           onSaved={() => { setEditQ(null); fetchAll(); }}
+          orgId={activeOrgId}
         />
       )}
 

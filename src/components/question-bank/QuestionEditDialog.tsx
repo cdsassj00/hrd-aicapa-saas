@@ -18,6 +18,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { logQuestionChange, diffChanges } from '@/lib/questionLog';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
+import { buildQuestionWrite, syncQuestionCompetencies, validateClassification, type EditorQuestion } from '@/lib/questionClassification';
+import {
+  AXIS_LABELS, COMPETENCY_CODES, COMPETENCY_LABELS, SECTOR_LABELS, isCompetencyCode, primaryAxis,
+  type CompetencyCode, type Sector,
+} from '@/lib/questionTaxonomy';
 
 interface QuestionEditDialogProps {
   open: boolean;
@@ -25,21 +31,23 @@ interface QuestionEditDialogProps {
   editQ: any;
   setEditQ: (fn: (prev: any) => any) => void;
   onSaved: () => void;
+  orgId: string | null;
 }
 
-export function QuestionEditDialog({ open, onOpenChange, editQ, setEditQ, onSaved }: QuestionEditDialogProps) {
+export function QuestionEditDialog({ open, onOpenChange, editQ, setEditQ, onSaved, orgId }: QuestionEditDialogProps) {
   const [tagInput, setTagInput] = useState('');
   const [uploading, setUploading] = useState(false);
   const [allTagStats, setAllTagStats] = useState<{ tag: string; count: number }[]>([]);
   const originalRef = useRef<any>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   // 다이얼로그 열릴 때 기존 태그 집계 로드
   useEffect(() => {
     if (!open) return;
     (async () => {
-      const { data } = await supabase.from('questions').select('tags');
-      if (data) setAllTagStats(collectTagStats(data as any));
+      const { data } = await supabase.from('questions').select('answer_key');
+      if (data) setAllTagStats(collectTagStats(data.map((r: any) => ({ tags: r.answer_key?.tags ?? [] }))));
     })();
   }, [open]);
 
@@ -126,44 +134,63 @@ export function QuestionEditDialog({ open, onOpenChange, editQ, setEditQ, onSave
   const updateSlot = (i: number, patch: any) => updateSlots(slots.map((s, idx) => idx === i ? { ...s, ...patch } : s));
   const removeSlot = (i: number) => updateSlots(slots.filter((_, idx) => idx !== i));
 
+  const codes: CompetencyCode[] = Array.isArray(editQ.competencyCodes) ? editQ.competencyCodes.filter(isCompetencyCode) : [];
+  const primaryCode = codes[0] ?? '';
+  const secondaryCode = codes[1] ?? 'none';
+  const sector: Sector = editQ.sector ?? 'common';
+  const setCodes = (primary: string, secondary: string) => {
+    const next: CompetencyCode[] = [];
+    if (isCompetencyCode(primary)) next.push(primary);
+    if (isCompetencyCode(secondary) && secondary !== primary) next.push(secondary);
+    setEditQ((p: any) => ({ ...p, competencyCodes: next }));
+  };
+  const axis = primaryAxis(editQ.answer_key?.meta?.axis, codes.map(code => ({ code })));
+
   const handleSave = async () => {
-    const payload: any = {
-      code: editQ.code ? editQ.code.trim() : null,
-      category: editQ.category,
-      content: editQ.content,
-      max_score: editQ.max_score,
-      order_num: editQ.order_num || 1,
-      type: editQ.type || 'essay',
-      grade: editQ.grade || null,
+    const invalid = validateClassification({ competencyCodes: codes, sector });
+    if (invalid) { toast({ title: invalid, variant: 'destructive' }); return; }
+
+    const eq: EditorQuestion = {
+      ...editQ,
       difficulty: editQ.difficulty || 'medium',
-      tags: editQ.tags || [],
-      options: editQ.type === 'multiple_choice' ? editQ.options : null,
-      correct_answer: editQ.type === 'short_answer' ? editQ.correct_answer : null,
-      allow_file_upload: editQ.allow_file_upload || false,
-      attachments: editQ.attachments || [],
+      max_score: editQ.max_score ?? editQ.points ?? 0,
+      competencyCodes: codes,
+      sector,
       submission_slots: slots.length > 0 ? slots : null,
     };
+    const row = buildQuestionWrite(eq, editQ.answer_key ?? null);
+    const diffKeys = ['code', 'content', 'difficulty', 'type', 'points', 'answer_key', 'attachments'];
 
-    const diffKeys = ['code', 'content', 'category', 'grade', 'difficulty', 'type', 'max_score', 'tags', 'options', 'correct_answer', 'allow_file_upload', 'attachments', 'submission_slots'];
-
+    let questionId: string;
     if (editQ.id) {
-      const { error } = await supabase.from('questions').update(payload).eq('id', editQ.id);
+      const { error } = await supabase.from('questions').update(row as any).eq('id', editQ.id);
       if (error) { toast({ title: '수정 실패', description: error.message, variant: 'destructive' }); return; }
-      // Log update with diff
-      const changes = originalRef.current ? diffChanges(originalRef.current, payload, diffKeys) : null;
+      questionId = editQ.id;
+      const orig = originalRef.current;
+      const before = orig ? buildQuestionWrite({ ...orig, submission_slots: orig.submission_slots ?? null }, orig.answer_key ?? null) : null;
+      const changes = before ? diffChanges(before, row, diffKeys) : null;
       if (changes) {
         await logQuestionChange(editQ.id, 'updated', changes);
       }
     } else {
-      const { data: inserted, error } = await supabase.from('questions').insert(payload as any).select('id').single();
-      if (error) { toast({ title: '추가 실패', description: error.message, variant: 'destructive' }); return; }
-      if (inserted) {
-        await logQuestionChange(inserted.id, 'created');
-      }
+      const { data: inserted, error } = await supabase
+        .from('questions')
+        .insert({ ...row, org_id: orgId, visibility: 'org', created_by: user?.id ?? null } as any)
+        .select('id')
+        .single();
+      if (error || !inserted) { toast({ title: '추가 실패', description: error?.message, variant: 'destructive' }); return; }
+      questionId = inserted.id;
+      await logQuestionChange(inserted.id, 'created');
     }
+    // 역량 연결 실패는 문항 저장을 되돌리지 않는다. 알리기만 한다.
+    const sync = await syncQuestionCompetencies(supabase, questionId, codes);
     onOpenChange(false);
     onSaved();
-    toast({ title: '저장 완료' });
+    if (sync.error) {
+      toast({ title: '문항은 저장됐지만 역량 연결에 실패했습니다', description: sync.error, variant: 'destructive' });
+    } else {
+      toast({ title: '저장 완료' });
+    }
   };
 
   return (
@@ -193,7 +220,7 @@ export function QuestionEditDialog({ open, onOpenChange, editQ, setEditQ, onSave
                 <p className="text-[10.5px] text-muted-foreground">같은 코드로 업로드하면 기존 문제의 본문·보기·태그·배점 등을 덮어쓰되, ID는 유지되어 시험 연결과 응시 기록이 보존됩니다.</p>
               </div>
 
-              {/* Row 1: Type, Grade, Category */}
+              {/* Row 1: Type */}
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label className="text-[12px]">문제 유형</Label>
@@ -206,31 +233,46 @@ export function QuestionEditDialog({ open, onOpenChange, editQ, setEditQ, onSave
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              {/* 분류: 주 역량·보조 역량·분야 */}
+              <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-[12px]">등급</Label>
-                  <Select value={editQ.grade || 'none'} onValueChange={v => setEditQ((p: any) => ({ ...p, grade: v === 'none' ? null : v }))}>
-                    <SelectTrigger className="text-[12px]"><SelectValue /></SelectTrigger>
+                  <Label className="text-[12px]">주 역량</Label>
+                  <Select value={primaryCode} onValueChange={v => setCodes(v, secondaryCode)}>
+                    <SelectTrigger className="text-[12px]"><SelectValue placeholder="선택" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">미지정</SelectItem>
-                      <SelectItem value="green">그린</SelectItem>
-                      <SelectItem value="blue">블루</SelectItem>
-                      <SelectItem value="black">블랙</SelectItem>
-                      <SelectItem value="전문인재">전문인재</SelectItem>
+                      {COMPETENCY_CODES.map(c => (
+                        <SelectItem key={c} value={c} className="text-[12px]">{c} — {COMPETENCY_LABELS[c]}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[12px]">카테고리</Label>
-                  <Select value={editQ.category} onValueChange={v => setEditQ((p: any) => ({ ...p, category: v }))}>
+                  <Label className="text-[12px]">보조 역량</Label>
+                  <Select value={secondaryCode} onValueChange={v => setCodes(primaryCode, v)}>
                     <SelectTrigger className="text-[12px]"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="생성형AI활용">생성형AI활용</SelectItem>
-                      <SelectItem value="데이터분석">데이터분석</SelectItem>
-                      <SelectItem value="서비스구현">서비스구현</SelectItem>
+                      <SelectItem value="none" className="text-[12px]">없음</SelectItem>
+                      {COMPETENCY_CODES.map(c => (
+                        <SelectItem key={c} value={c} disabled={c === primaryCode} className="text-[12px]">{c} — {COMPETENCY_LABELS[c]}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[12px]">분야</Label>
+                  <Select value={sector} onValueChange={v => setEditQ((p: any) => ({ ...p, sector: v as Sector }))}>
+                    <SelectTrigger className="text-[12px]"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(SECTOR_LABELS) as Sector[]).map(k => (
+                        <SelectItem key={k} value={k} className="text-[12px]">{SECTOR_LABELS[k]}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
+              <p className="text-[11px] text-muted-foreground">축: {axis ? AXIS_LABELS[axis] : '미분류'}</p>
 
               {/* Row 2: Difficulty, Score */}
               <div className="grid grid-cols-3 gap-3">

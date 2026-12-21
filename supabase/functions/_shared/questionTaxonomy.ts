@@ -1,3 +1,5 @@
+import { TRAP_TYPES, type TrapType } from "./judgmentTraps.ts";
+
 // 문항 분류 기준(순수 모듈, 외부 의존성 없음 — Deno·Vite 공용).
 // 축(Axis)은 저장하지 않고 도출한다(설계 §5-1): meta.axis 라벨이 있으면 그것,
 // 없으면 6대 역량 연결(question_competencies)에서 가중치 최대 역량의 축.
@@ -118,4 +120,29 @@ export function sectorFromInput(input: { sector?: unknown; tags?: unknown }): Se
   if (tags.includes('공공')) return 'public';
   if (tags.includes('민간')) return 'private';
   return 'common';
+}
+
+const JUDGMENT_POINTS = Object.keys(JUDGMENT_POINT_LABELS) as JudgmentPoint[];
+
+/** 저장·업로드 공용: 입력에서 유효한 분류 메타만 골라 담는다. */
+export function classificationMeta(input: {
+  sector?: unknown;
+  tags?: unknown;
+  trap_types?: unknown;
+  judgment_points?: unknown;
+  card?: unknown;
+}): { sector: Sector; trap_types?: TrapType[]; judgment_points?: JudgmentPoint[]; card?: string } {
+  const out: { sector: Sector; trap_types?: TrapType[]; judgment_points?: JudgmentPoint[]; card?: string } = {
+    sector: sectorFromInput(input),
+  };
+  if (Array.isArray(input.trap_types)) {
+    const v = input.trap_types.filter((t): t is TrapType => typeof t === "string" && t in TRAP_TYPES);
+    if (v.length > 0) out.trap_types = v;
+  }
+  if (Array.isArray(input.judgment_points)) {
+    const v = input.judgment_points.filter((t): t is JudgmentPoint => JUDGMENT_POINTS.includes(t as JudgmentPoint));
+    if (v.length > 0) out.judgment_points = v;
+  }
+  if (typeof input.card === "string" && input.card.trim() !== "") out.card = input.card.trim();
+  return out;
 }

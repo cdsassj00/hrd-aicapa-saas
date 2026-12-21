@@ -36,14 +36,15 @@ import {
 } from '@/components/question-bank/questionTypes';
 import { TagFilterPopover, collectTagStats } from '@/components/question-bank/TagControls';
 import { deriveMetaTags, mergeTags } from '@/lib/questionTags';
+import { isCompetencyCode, parseSector, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
 
 const defaultNewQuestion = {
-  category: '생성형AI활용',
+  competencyCodes: [] as CompetencyCode[],
+  sector: 'common' as Sector,
   max_score: 10,
   type: 'essay' as QuestionType,
   difficulty: 'medium',
   tags: [],
-  grade: null,
   order_num: 1,
   options: null,
   correct_answer: null,
@@ -71,12 +72,18 @@ const SortBtn = ({ k, label, sortKey, sortDir, onToggle }: {
 function normalizeQuestion(q: any) {
   const ak = (q && q.answer_key) || {};
   const { question_competencies, ...rest } = q || {};
+  const competencyCodes: CompetencyCode[] = ((question_competencies || []) as { weight?: number | null; competencies?: { code?: string } | null }[])
+    .filter(qc => isCompetencyCode(qc?.competencies?.code))
+    .sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1))
+    .map(qc => qc.competencies!.code as CompetencyCode);
   const competencyNames: string[] = ((question_competencies || []) as { competencies?: { name?: string } | null }[])
     .map(qc => qc?.competencies?.name ?? '')
     .filter(Boolean);
   const tags: string[] = q.tags ?? ak.tags ?? [];
   return {
     ...rest,
+    competencyCodes,
+    sector: parseSector(ak.meta?.sector),
     category: q.category ?? ak.category ?? null,
     grade: q.grade ?? ak.grade ?? null,
     tags,
@@ -280,7 +287,7 @@ export default function QuestionBankPage() {
   const fetchQuestions = async () => {
     const { data } = await supabase
       .from('questions')
-      .select('*, question_competencies(competencies(name))')
+      .select('*, question_competencies(weight, competencies(name, code))')
       .order('created_at', { ascending: false });
     if (data) setQuestions(data.map(normalizeQuestion));
   };
@@ -794,6 +801,7 @@ export default function QuestionBankPage() {
         editQ={editQ}
         setEditQ={setEditQ}
         onSaved={fetchQuestions}
+        orgId={activeOrgId}
       />
 
       <QuestionSetUploadDialog
