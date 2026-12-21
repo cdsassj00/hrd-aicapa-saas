@@ -25,10 +25,15 @@ export interface EditorQuestion {
 const FRAMEWORK_CODE = 'ai-competency-6';
 
 /** questions 원행(+ 역량 연결 코드) → 편집 화면 형태. 편집 화면을 원행으로 여는 곳에서 쓴다. */
-export function editorQuestionFromRow(row: Record<string, any>, competencyCodes: CompetencyCode[]) {
+export function editorQuestionFromRow(row: Record<string, any>) {
   const ak = (row.answer_key ?? {}) as Record<string, any>;
+  const { question_competencies, ...rest } = row;
+  const competencyCodes: CompetencyCode[] = ((question_competencies ?? []) as { weight?: number | null; competencies?: { code?: string } | null }[])
+    .filter((qc) => isCompetencyCode(qc?.competencies?.code))
+    .sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1))
+    .map((qc) => qc.competencies!.code as CompetencyCode);
   return {
-    ...row,
+    ...rest,
     max_score: row.points ?? 0,
     tags: ak.tags ?? [],
     options: ak.options ?? null,
@@ -85,6 +90,7 @@ export async function syncQuestionCompetencies(
         .from('competencies')
         .select('id, code, competency_frameworks!inner(code)')
         .eq('competency_frameworks.code', FRAMEWORK_CODE)
+        .is('competency_frameworks.org_id', null)
         .in('code', codes);
       if (error) return { error: error.message };
       ids = (data ?? []) as { id: string; code: string }[];

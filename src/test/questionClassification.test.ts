@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQuestionWrite, classificationMeta, validateClassification, syncQuestionCompetencies } from '@/lib/questionClassification';
+import { buildQuestionWrite, classificationMeta, validateClassification, syncQuestionCompetencies, editorQuestionFromRow } from '@/lib/questionClassification';
 
 const base = { type: 'multiple_choice', content: '지문', difficulty: 'easy' as const, max_score: 10,
   options: [{ id: 'a', text: '보기', is_correct: true }], correct_answer: 'x', tags: ['민간'],
@@ -10,6 +10,7 @@ function fakeClient(calls: unknown[], competencyRows: { id: string; code: string
   const chain = (table: string, op: string, payload?: unknown) => {
     const c: any = {
       eq: (...a: unknown[]) => { calls.push([table, op, 'eq', ...a]); return c; },
+      is: (...a: unknown[]) => { calls.push([table, op, 'is', ...a]); return c; },
       in: (...a: unknown[]) => { calls.push([table, op, 'in', ...a]); return c; },
       not: (...a: unknown[]) => { calls.push([table, op, 'not', ...a]); return c; },
       then: (res: (v: unknown) => void) =>
@@ -67,6 +68,7 @@ describe('syncQuestionCompetencies', () => {
       { question_id: 'q1', competency_id: 'c-f', weight: 0.5 },
     ]]);
     expect(calls.some((c) => Array.isArray(c) && c[1] === 'delete' && c[2] === 'not')).toBe(true);
+    expect(calls).toContainEqual(['competencies', 'select', 'is', 'competency_frameworks.org_id', null]);
   });
   it('코드가 비면 이 문항의 연결을 모두 지운다', async () => {
     const calls: unknown[] = [];
@@ -79,4 +81,18 @@ describe('syncQuestionCompetencies', () => {
     const r = await syncQuestionCompetencies({ from: () => { throw new Error('boom'); } } as never, 'q1', ['CAP.A']);
     expect(r.error).toBe('boom');
   });
+});
+
+it('editorQuestionFromRow: DB 행 → 편집 형태', () => {
+  const e = editorQuestionFromRow({
+    id: 'q1', type: 'multiple_choice', content: 'c', points: 7,
+    answer_key: { options: [{ id: 'a' }], tags: ['t'], meta: { sector: 'public' } },
+    question_competencies: [
+      { weight: 0.5, competencies: { code: 'CAP.F' } },
+      { weight: 1, competencies: { code: 'CAP.E' } },
+      { weight: 2, competencies: { code: 'GEN' } },
+    ],
+  });
+  expect(e).toMatchObject({ max_score: 7, options: [{ id: 'a' }], tags: ['t'], sector: 'public', competencyCodes: ['CAP.E', 'CAP.F'] });
+  expect(e).not.toHaveProperty('question_competencies');
 });

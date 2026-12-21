@@ -26,7 +26,6 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useAuth } from '@/contexts/AuthContext';
 import { editorQuestionFromRow } from '@/lib/questionClassification';
-import { isCompetencyCode, type CompetencyCode } from '@/lib/questionTaxonomy';
 
 const mdProseClass = 'prose prose-sm max-w-none prose-p:my-1 prose-headings:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0 prose-pre:my-1 prose-code:text-[12px] prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none';
 
@@ -94,11 +93,7 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
       .from('question_competencies')
       .select('weight, competencies(code)')
       .eq('question_id', q.id);
-    const codes = ((data ?? []) as any[])
-      .filter(r => isCompetencyCode(r?.competencies?.code))
-      .sort((a, b) => (b.weight ?? 1) - (a.weight ?? 1))
-      .map(r => r.competencies.code as CompetencyCode);
-    setEditQ(editorQuestionFromRow(q, codes));
+    setEditQ(editorQuestionFromRow({ ...q, question_competencies: data ?? [] }));
   };
 
   const fetchAll = async () => {
