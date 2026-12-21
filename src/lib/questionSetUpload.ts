@@ -11,6 +11,8 @@
 
 import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
+import { COMPETENCY_CODES, classificationMeta, type CompetencyCode } from './questionTaxonomy';
+import { syncQuestionCompetencies } from './questionClassification';
 
 // ── 스키마 ────────────────────────────────────────────────
 const slotSchema = z.object({
@@ -41,14 +43,24 @@ const gradeSchema = z.enum(['green', 'blue', 'black', '전문인재']);
 const difficultySchema = z.enum(['easy', 'medium', 'hard']);
 const typeSchema = z.enum(['multiple_choice', 'short_answer', 'essay', 'file_upload', 'work_based']);
 
+const sectorSchema = z.enum(['common', 'public', 'private']);
+const judgmentPointSchema = z.enum(['source_check', 'rule_conflict', 'method_choice', 'stop_scope', 'responsibility']);
+
 const questionSchema = z.object({
   set_order: z.number().int().min(1).optional(),
   content: z.string().min(1).max(20000),
   type: typeSchema,
   max_score: z.number().int().min(0).max(1000).default(10),
   difficulty: difficultySchema.default('medium'),
+  // 옛 category·grade 는 계속 받는다(선택, 있으면 answer_key 에 그대로 남김).
   category: categorySchema.optional(),
   grade: gradeSchema.nullable().optional(),
+  // 분류: 6대 역량(첫 번째가 주 역량)·분야·판단 함정/포인트·설계 카드. 모르는 함정 값은 classificationMeta 가 버린다.
+  competency: z.array(z.enum(COMPETENCY_CODES as [CompetencyCode, ...CompetencyCode[]])).max(3).optional(),
+  sector: sectorSchema.optional(),
+  trap_types: z.array(z.string()).optional(),
+  judgment_points: z.array(judgmentPointSchema).optional(),
+  card: z.string().max(40).optional(),
   tags: z.array(z.string().max(40)).max(20).default([]),
   allow_file_upload: z.boolean().default(true),
   options: z.array(mcOptionSchema).max(10).nullable().optional(),
@@ -185,8 +197,15 @@ export function dryRun(payload: UploadPayload, uploadedNames: string[]): DryRunR
     totalScore += q.max_score;
     checkSlotSum(q, ctxQ);
     (q.attachment_refs || []).forEach(n => referenced.add(n));
-    if (!q.category) errors.push(`${ctxQ}: 독립 문항은 category 필수`);
   });
+
+  const unclassified = [
+    ...payload.sets.flatMap(s => s.questions),
+    ...payload.standalone,
+  ].filter(q => !q.competency || q.competency.length === 0).length;
+  if (unclassified > 0) {
+    warnings.push(`역량 미지정 ${unclassified}문항 — 구성 요약에서 미분류로 보입니다`);
+  }
 
   const uploadedSet = new Set(uploadedNames);
   const missing = [...referenced].filter(n => !uploadedSet.has(n));
@@ -249,6 +268,8 @@ export async function uploadAttachments(
 export interface CommitResult {
   set_ids: string[];
   question_ids: string[];
+  /** 역량 연결 저장이 일부 실패했을 때의 안내(문항은 저장됨). */
+  sync_warning: string | null;
 }
 
 /**
@@ -268,6 +289,7 @@ export async function commitPayload(
 
   const createdSetIds: string[] = [];
   const createdQuestionIds: string[] = [];
+  const syncErrors: string[] = [];
 
   const resolveRefs = (refs?: string[]) =>
     (refs || []).map(n => attachmentMap[n]).filter(Boolean);
@@ -282,6 +304,7 @@ export async function commitPayload(
     category: q.category ?? null,
     grade: q.grade ?? null,
     allow_file_upload: q.allow_file_upload ?? true,
+    meta: classificationMeta(q),
   });
 
   // question_sets.code 는 CHECK 제약 ^[a-z0-9][a-z0-9_-]{1,48}$ 을 만족해야 한다
@@ -314,6 +337,13 @@ export async function commitPayload(
     if (error) throw new Error(`문항 등록 실패: ${error.message}`);
     const ids = (data || []).map((r: any) => r.id);
     createdQuestionIds.push(...ids);
+    // 역량 연결: 저장은 이미 끝났으므로 실패해도 업로드를 되돌리지 않고 모아서 한 번에 알린다.
+    for (let i = 0; i < ids.length; i++) {
+      const codes = qs[i]?.competency;
+      if (!codes || codes.length === 0) continue;
+      const { error: syncErr } = await syncQuestionCompetencies(supabase, ids[i], codes);
+      if (syncErr) syncErrors.push(syncErr);
+    }
     if (setId) {
       const items = ids.map((qid: string, i: number) => ({
         set_id: setId,
@@ -351,7 +381,13 @@ export async function commitPayload(
     // 2) 독립 문항
     await insertQuestions(payload.standalone, null);
 
-    return { set_ids: createdSetIds, question_ids: createdQuestionIds };
+    return {
+      set_ids: createdSetIds,
+      question_ids: createdQuestionIds,
+      sync_warning: syncErrors.length > 0
+        ? `역량 연결 ${syncErrors.length}건 실패 — 문항은 저장되었습니다. 문항 편집에서 역량을 다시 지정하세요. (${syncErrors[0]})`
+        : null,
+    };
   } catch (err) {
     // best-effort rollback (연결 → 문항 → 세트 순)
     if (createdQuestionIds.length > 0) {
@@ -379,8 +415,6 @@ export const SAMPLE_PAYLOAD: UploadPayload = {
         '귀하는 OO기업 디지털혁신팀 담당자입니다. 첨부된 case_study.pdf 와 sample_data.csv 를 참고하여 아래 3개 과목의 과제를 수행하세요.\n\n' +
         '- 제출물은 모두 본인이 직접 작성/실행해야 합니다.\n' +
         '- 외부 URL 은 평가 종료 전까지 접근 가능해야 합니다.',
-      category: '생성형AI활용',
-      grade: 'blue',
       difficulty: 'medium',
       tags: ['실습', '시나리오'],
       order_num: 1,
@@ -393,7 +427,8 @@ export const SAMPLE_PAYLOAD: UploadPayload = {
             '## 과목1. 생성형 AI 활용 (100점)\n' +
             '시나리오에 제시된 고객 문의 데이터를 학습/참고하여 LLM 기반 자동응답 프로토타입을 구축하고, 결과를 제출하세요.',
           type: 'work_based',
-          category: '생성형AI활용',
+          competency: ['CAP.A', 'CAP.C'],
+          sector: 'private',
           max_score: 100,
           difficulty: 'medium',
           tags: [],
@@ -453,7 +488,8 @@ export const SAMPLE_PAYLOAD: UploadPayload = {
             '## 과목2. 데이터 분석 (100점)\n' +
             '첨부 sample_data.csv 를 분석하여 핵심 인사이트를 도출하고 검증 코드를 제출하세요.',
           type: 'work_based',
-          category: '데이터분석',
+          competency: ['CAP.E'],
+          sector: 'private',
           max_score: 100,
           difficulty: 'medium',
           tags: [],
@@ -513,7 +549,8 @@ export const SAMPLE_PAYLOAD: UploadPayload = {
             '## 과목3. 서비스 구현 (100점)\n' +
             '과목1·2의 결과를 활용하여 간단한 웹 서비스 프로토타입을 배포하세요.',
           type: 'work_based',
-          category: '서비스구현',
+          competency: ['CAP.D'],
+          sector: 'private',
           max_score: 100,
           difficulty: 'hard',
           tags: [],

@@ -120,6 +120,9 @@ export function QuestionSetUploadDialog({ open, onOpenChange, onCommitted }: Pro
         title: '등록 완료',
         description: `세트 ${res.set_ids.length}개 · 문항 ${res.question_ids.length}개`,
       });
+      if (res.sync_warning) {
+        toast({ title: '역량 연결 일부 실패', description: res.sync_warning, variant: 'destructive' });
+      }
       onCommitted();
       onOpenChange(false);
       // reset

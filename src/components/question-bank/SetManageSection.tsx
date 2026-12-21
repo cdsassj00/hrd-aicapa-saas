@@ -16,6 +16,8 @@ import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { toDbQuestion } from '@/lib/questionShape';
+import { syncQuestionCompetencies } from '@/lib/questionClassification';
+import { isCompetencyCode, type CompetencyCode } from '@/lib/questionTaxonomy';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { GradeBadge } from '@/components/GradeBadge';
@@ -748,7 +750,25 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
         if (linkErr) throw linkErr;
       }
 
+      // 역량 연결: 문항은 이미 저장됐으므로 실패해도 중단하지 않고 한 번만 알린다.
+      const syncErrors: string[] = [];
+      const insertedIds = (inserted || []).map((r: { id: string }) => r.id);
+      for (let i = 0; i < insertedIds.length; i++) {
+        const codes: CompetencyCode[] = (Array.isArray(parsed.questions[i]?.competency) ? parsed.questions[i].competency : [])
+          .filter(isCompetencyCode);
+        if (codes.length === 0) continue;
+        const { error: syncErr } = await syncQuestionCompetencies(supabase, insertedIds[i], codes);
+        if (syncErr) syncErrors.push(syncErr);
+      }
+
       toast({ title: 'JSON 덮어쓰기 완료', description: `문제 ${rows.length}개 재생성됨` });
+      if (syncErrors.length > 0) {
+        toast({
+          title: '역량 연결 일부 실패',
+          description: `${syncErrors.length}건 실패 — 문항은 저장되었습니다. 문항 편집에서 역량을 다시 지정하세요. (${syncErrors[0]})`,
+          variant: 'destructive',
+        });
+      }
       setJsonOverwriteOpen(false);
       setEditingSet(null);
       fetchAll();

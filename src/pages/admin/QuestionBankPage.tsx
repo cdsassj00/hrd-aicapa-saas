@@ -37,7 +37,7 @@ import {
 import { TagFilterPopover, collectTagStats } from '@/components/question-bank/TagControls';
 import { deriveMetaTags, mergeTags } from '@/lib/questionTags';
 import { parseSector, type CompetencyCode, type Sector } from '@/lib/questionTaxonomy';
-import { competencyCodesFromLinks } from '@/lib/questionClassification';
+import { competencyCodesFromLinks, syncQuestionCompetencies } from '@/lib/questionClassification';
 
 const defaultNewQuestion = {
   competencyCodes: [] as CompetencyCode[],
@@ -128,8 +128,8 @@ export default function QuestionBankPage() {
 
   const GUIDE_TEXT = `[문제은행 업로드 형식 안내]
 
-■ 카테고리 (필수): 생성형AI활용 | 데이터분석 | 서비스구현
-■ 등급 (선택): 그린 | 블루 | 블랙 | 전문인재
+■ 역량 (권장): 6대 역량 코드를 쉼표로 구분, 최대 3개(첫 번째가 주 역량) — CAP.A | CAP.B | CAP.C | CAP.D | CAP.E | CAP.F | LIT
+■ 분야 (선택): 공통 | 공공 | 민간 (비우면 태그의 공공·민간, 없으면 공통)
 ■ 난이도 (필수): 상 | 중 | 하
 ■ 유형 (필수): 서술형 | 단답형 | 객관식 | 실기형 | 작업형
 ■ 배점: 숫자 (기본 10)
@@ -139,7 +139,7 @@ export default function QuestionBankPage() {
 ■ 정답: 객관식→보기 번호(1~5), 단답형→정답 텍스트
 
 [컬럼 순서]
-카테고리 | 등급 | 난이도 | 유형 | 문제내용 | 배점 | 태그 | 파일업로드허용 | 보기1 | 보기2 | 보기3 | 보기4 | 보기5 | 정답`;
+문제코드 | 역량 | 분야 | 난이도 | 유형 | 문제내용 | 배점 | 태그 | 파일업로드허용 | 보기1 | 보기2 | 보기3 | 보기4 | 보기5 | 정답 | 첨부파일URL`;
 
   const handleCopyGuide = async () => {
     await navigator.clipboard.writeText(GUIDE_TEXT);
@@ -153,7 +153,6 @@ export default function QuestionBankPage() {
   "sets": [
     {
       "title": "세트 제목",
-      "category": "데이터분석",
       "difficulty": "medium",
       "tags": ["민간"],
       "order_num": 1,
@@ -162,7 +161,8 @@ export default function QuestionBankPage() {
         {
           "content": "문항 지문",
           "type": "work_based",
-          "category": "데이터분석",
+          "competency": ["CAP.E"],
+          "sector": "private",
           "difficulty": "medium",
           "max_score": 100,
           "allow_file_upload": true,
@@ -179,7 +179,8 @@ export default function QuestionBankPage() {
     {
       "content": "단독 객관식 예시",
       "type": "multiple_choice",
-      "category": "생성형AI활용",
+      "competency": ["CAP.E"],
+      "sector": "private",
       "difficulty": "easy",
       "max_score": 10,
       "allow_file_upload": false,
@@ -197,9 +198,9 @@ export default function QuestionBankPage() {
 
 [최상위] { "version":1, "sets":[...], "standalone":[...] }  // 단일문제=standalone, 시나리오+하위문항=sets
 [type] multiple_choice | short_answer | essay | file_upload | work_based
-[category] 생성형AI활용 | 데이터분석 | 서비스구현
+[competency] CAP.A 자기주도 과업완수 | CAP.B 과업 구조화 | CAP.C 업무 자동화 | CAP.D 산출물 재현·변환 | CAP.E 비판적 검증 | CAP.F 전략기획·커뮤니케이션 | LIT AI 리터러시 — 문항마다 1~3개, 첫 번째가 주 역량
+[sector] common(공통) | public(공공) | private(민간)
 [difficulty] easy | medium | hard
-[grade] 공공(행정안전부 AI챔피언) 전용: green|blue|black|전문인재 — 민간은 grade 생략. 섹터는 tags:["공공"] 또는 ["민간"]
 [submission_slots] 있으면 슬롯 max_score 합 = 문항 max_score
   슬롯 type: number|text|long_text|url|file
   자동채점: auto_grade "numeric"(tolerance) | "exact" | "none". numeric/exact는 correct_answer 필수(결정적 정답).
@@ -445,7 +446,8 @@ export default function QuestionBankPage() {
       const warnings = (parsed as any)._warnings as string[] | undefined;
 
       // 새 스키마(points + answer_key jsonb + code 컬럼)로 매핑.
-      // category/grade/tags/options/correct_answer/allow_file_upload 는 answer_key 안에.
+      // tags/options/correct_answer/allow_file_upload 와 분류 meta 는 answer_key 안에.
+      // 옛 파일의 category/grade 는 값이 있을 때만 남긴다(덮어쓰기에서 기존 값을 지우지 않도록).
       const toRow = (q: typeof parsed[number]) => ({
         code: q.code || null,
         type: q.type,
@@ -460,41 +462,70 @@ export default function QuestionBankPage() {
           options: q.options ?? null,
           correct_answer: q.correct_answer ?? null,
           allow_file_upload: q.allow_file_upload ?? false,
+          meta: { sector: q.sector },
         } as any,
       });
+
+      // 덮어쓰기: 기존 answer_key 에 새 값을 합친다(category·grade·meta 의 다른 항목은 보존).
+      const mergeAnswerKey = (existing: Record<string, any> | null, q: typeof parsed[number], row: ReturnType<typeof toRow>) => {
+        const prev = existing ?? {};
+        const { category, grade, meta: newMeta, ...newKeys } = row.answer_key as Record<string, any>;
+        const prevMeta = prev.meta && typeof prev.meta === 'object' && !Array.isArray(prev.meta) ? prev.meta : {};
+        return {
+          ...prev,
+          ...newKeys,
+          ...(q.category ? { category } : {}),
+          ...(q.grade ? { grade } : {}),
+          meta: { ...prevMeta, ...(q.sectorExplicit || !prevMeta.sector ? newMeta : {}) },
+        };
+      };
 
       // Split rows by code presence and look up existing codes for overwrite
       const withCode = parsed.filter(q => q.code);
       const codes = Array.from(new Set(withCode.map(q => q.code!) ));
-      let existingByCode = new Map<string, string>();
+      let existingByCode = new Map<string, { id: string; answer_key: Record<string, any> | null }>();
       if (codes.length > 0) {
         const { data: existing, error: lookupErr } = await supabase
           .from('questions')
-          .select('id, code')
+          .select('id, code, answer_key')
           .eq('org_id', activeOrgId)
           .in('code', codes);
         if (lookupErr) throw lookupErr;
-        existingByCode = new Map((existing || []).filter(e => e.code).map(e => [e.code as string, e.id as string]));
+        existingByCode = new Map((existing || []).filter(e => e.code).map(e => [e.code as string, { id: e.id as string, answer_key: (e.answer_key ?? null) as Record<string, any> | null }]));
       }
 
       const insertRows: any[] = [];
-      const updates: { id: string; row: any }[] = [];
+      const insertCodes: CompetencyCode[][] = [];
+      const updates: { id: string; row: any; codes: CompetencyCode[] }[] = [];
       for (const q of parsed) {
         const row = toRow(q);
-        if (q.code && existingByCode.has(q.code)) {
-          updates.push({ id: existingByCode.get(q.code)!, row });
+        const hit = q.code ? existingByCode.get(q.code) : undefined;
+        if (hit) {
+          updates.push({ id: hit.id, row: { ...row, answer_key: mergeAnswerKey(hit.answer_key, q, row) }, codes: q.competencyCodes });
         } else {
           insertRows.push({ ...row, org_id: activeOrgId, visibility: 'org' });
+          insertCodes.push(q.competencyCodes);
         }
       }
 
+      // 역량 연결은 저장이 끝난 뒤에 맞춘다. 실패해도 업로드는 중단하지 않고 한 번만 알린다.
+      // 역량 칸이 빈 행은 기존 연결을 건드리지 않는다.
+      const syncErrors: string[] = [];
+      const syncCodes = async (id: string, codes: CompetencyCode[]) => {
+        if (codes.length === 0) return;
+        const { error: syncErr } = await syncQuestionCompetencies(supabase, id, codes);
+        if (syncErr) syncErrors.push(syncErr);
+      };
+
       if (insertRows.length > 0) {
-        const { error } = await supabase.from('questions').insert(insertRows);
+        const { data: inserted, error } = await supabase.from('questions').insert(insertRows).select('id');
         if (error) throw error;
+        for (let i = 0; i < (inserted || []).length; i++) await syncCodes(inserted![i].id, insertCodes[i] ?? []);
       }
       for (const u of updates) {
         const { error } = await supabase.from('questions').update(u.row).eq('id', u.id);
         if (error) throw error;
+        await syncCodes(u.id, u.codes);
       }
 
       fetchQuestions();
@@ -504,8 +535,15 @@ export default function QuestionBankPage() {
       ].filter(Boolean).join(' / ') || '0개';
       toast({
         title: `일괄 등록 완료 — ${parts}`,
-        description: warnings?.length ? `⚠️ ${warnings.length}개 행은 오류로 건너뜀` : undefined,
+        description: warnings?.length ? `⚠️ ${warnings.length}건의 행 오류·경고가 있습니다` : undefined,
       });
+      if (syncErrors.length > 0) {
+        toast({
+          title: '역량 연결 일부 실패',
+          description: `${syncErrors.length}건 실패 — 문항은 저장되었습니다. 문항 편집에서 역량을 다시 지정하세요. (${syncErrors[0]})`,
+          variant: 'destructive',
+        });
+      }
 
     } catch (err: any) {
       toast({ title: '일괄 등록 실패', description: err.message, variant: 'destructive' });

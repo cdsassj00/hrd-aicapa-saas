@@ -10,6 +10,8 @@
 // 이 파일은 그 외(출제·채점·내보내기·통계) 화면과 ai-grade 엣지 함수가 같은 형태를 쓰게 하는 어댑터다.
 // Deno·Vite 양쪽에서 import 하므로 외부 의존성 없이 순수 TS 로 유지한다.
 
+import { classificationMeta } from './questionTaxonomy.ts';
+
 /** questions 를 이 select 로 읽어야 set_id/set_order 가 채워진다. */
 export const QUESTION_SELECT = '*, question_set_items(set_id, sort_order)';
 
@@ -81,6 +83,7 @@ export function toDbQuestion(q: any, orgId: string, createdBy: string | null) {
       category: q.category ?? null,
       grade: q.grade ?? null,
       allow_file_upload: q.allow_file_upload ?? true,
+      meta: classificationMeta(q),
     },
     attachments: q.attachments ?? [],
     created_by: createdBy,
