@@ -11,7 +11,7 @@ import { TrapFindings } from '@/components/report/TrapFindings';
 import { buildTrapQuestion, type TrapPayload, type TrapQuestionReport } from '@/lib/trapReport';
 import type { ReportInsights } from '../../../supabase/functions/_shared/reportInsights';
 import {
-  competencyScores, cohortStats, strengthsAndGaps, questionTitle,
+  competencyScores, cohortStats, strengthsAndGaps, questionTitle, mcReportLine, mcLineText, type McReportLine,
   type CompetencyInfo, type QuestionCompetency, type ReportQuestion,
 } from '@/lib/candidateReport';
 
@@ -23,6 +23,7 @@ const TYPE_LABEL: Record<string, string> = {
 interface Row {
   id: string; order: number; title: string; type: string;
   points: number; score: number | null; feedback: string | null; answered: boolean;
+  mc?: McReportLine;
 }
 
 interface ReportData {
@@ -93,6 +94,7 @@ export default function CandidateReportPage() {
   const affiliation = [data.member?.department, data.member?.position].filter(Boolean).join(' · ');
   // 판단력 문항이 있는 회차만 '함정 발견' 절이 끼어든다 — 절 번호는 순서대로 다시 매긴다
   const hasTraps = data.traps.length > 0;
+  const mcRows = data.rows.flatMap(r => (r.mc ? [r.mc] : []));
   const no = (n: number) => String(hasTraps && n >= 3 ? n + 1 : n).padStart(2, '0');
 
   return (
@@ -228,6 +230,9 @@ export default function CandidateReportPage() {
             {/* 문항별 */}
             <section className="break-inside-auto">
               <SectionTitle no={no(5)} title="문항별 결과" />
+              {mcRows.length > 0 && (
+                <p className="-mt-1.5 mb-2 text-[11.5px] text-slate-500">객관식 {mcRows.length}문항 중 {mcRows.filter(m => m.isCorrect).length}개 정답</p>
+              )}
               <table className="w-full border-collapse text-[12.5px]" data-testid="report-questions">
                 <thead>
                   <tr className="border-b-2 border-slate-200 text-left text-[11.5px] text-slate-500">
@@ -243,8 +248,9 @@ export default function CandidateReportPage() {
                       <td className="py-2.5 tabular-nums text-slate-500">{r.order}</td>
                       <td className="py-2.5 pr-3">
                         <p className="font-medium text-slate-800">{r.title}</p>
+                        {r.mc && <p className={`mt-1 text-[11.5px] font-medium ${r.mc.isCorrect ? 'text-emerald-700' : 'text-red-700'}`} style={EXACT}>{mcLineText(r.mc)}</p>}
                         {r.feedback && <p className="mt-1 text-[11.5px] leading-snug text-slate-500 line-clamp-3 print:line-clamp-none">{r.feedback}</p>}
-                        {!r.answered && <p className="mt-0.5 text-[11px] text-red-700">미응답</p>}
+                        {!r.answered && !r.mc && <p className="mt-0.5 text-[11px] text-red-700">미응답</p>}
                       </td>
                       <td className="py-2.5 text-slate-600">{TYPE_LABEL[r.type] ?? r.type}</td>
                       <td className="py-2.5 text-right">
@@ -428,6 +434,7 @@ async function load(sessionId: string): Promise<ReportData> {
       points: Number(e.points_override ?? q.points ?? 0),
       score: a?.score != null ? Number(a.score) : null,
       feedback: a?.feedback ?? null, answered,
+      mc: q.type === 'multiple_choice' ? mcReportLine(q.answer_key, a?.content, a?.score != null ? Number(a.score) : null) : undefined,
     };
   });
 
