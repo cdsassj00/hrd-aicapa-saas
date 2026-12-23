@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { AiPaymentRequiredError, AiRateLimitError, chatCompletion } from "../_shared/ai.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { QUESTION_SELECT, toLegacyQuestion } from "../_shared/questionShape.ts";
+import { gradeMc } from "../_shared/mcAnswer.ts";
 import {
   askWithImageFallback, type AgentEvent, type ArtifactEvidence, buildWorkGradingMessages, type GradingImage, isTextArtifact, parseWorkGrading,
   rubricSlots, summarizeArtifacts, summarizeEvents,
@@ -218,7 +219,7 @@ async function performGrading(jobId: string, session_id: string) {
     await updateJob(jobId, { progress: 15 });
 
     // 슬롯 헬퍼 (프론트 examStructure.ts 와 동일한 정규화)
-    const parseSlots = (raw: any, qtype: string, maxScore: number): any[] => {
+    const parseSlots = (raw: any, qtype: string, maxScore: number, question: any): any[] => {
       if (Array.isArray(raw) && raw.length > 0) {
         return raw.filter((s: any) => s && typeof s === "object" && s.id).map((s: any, i: number) => ({
           id: String(s.id ?? `slot${i + 1}`),
@@ -233,7 +234,11 @@ async function performGrading(jobId: string, session_id: string) {
       }
       const baseType = qtype === "file_upload" || qtype === "work_based" ? "file"
         : qtype === "essay" ? "long_text" : "text";
-      return [{ id: "default", type: baseType, label: "답안", max_score: maxScore, auto_grade: "none" }];
+      // 단답·서술은 문항의 모범답안·채점 기준을 채점 프롬프트에 함께 넘긴다.
+      const reference = qtype === "short_answer" || qtype === "essay"
+        ? { correct_answer: question.correct_answer ?? null, rubric: question.rubric ?? null }
+        : {};
+      return [{ id: "default", type: baseType, label: "답안", max_score: maxScore, auto_grade: "none", ...reference }];
     };
 
     const getSlotValues = (answer: any, slots: any[]): Record<string, string> => {
@@ -303,33 +308,7 @@ async function performGrading(jobId: string, session_id: string) {
 
       // 객관식
       if (question.type === "multiple_choice") {
-        const opts = Array.isArray(question.options) ? question.options : [];
-        const correctOpt = opts.find((o: any) => o.is_correct === true);
-        const answerText = (answer.content || "").trim();
-        const circledToIndex: Record<string, number> = { "①": 0, "②": 1, "③": 2, "④": 3, "⑤": 4 };
-        const letterToIndex: Record<string, number> = { A: 0, B: 1, C: 2, D: 3, E: 4, a: 0, b: 1, c: 2, d: 3, e: 4 };
-
-        let isCorrect = false;
-        let correctLabel = question.correct_answer || "";
-
-        if (correctOpt) {
-          const correctId = String(correctOpt.id ?? "").trim();
-          if (correctId && correctId === answerText) isCorrect = true;
-          if (!isCorrect && correctOpt.text?.trim() === answerText) isCorrect = true;
-          const correctIndex = opts.indexOf(correctOpt);
-          if (!isCorrect && correctIndex >= 0) {
-            const answerIdx = circledToIndex[answerText] ?? letterToIndex[answerText] ?? (answerText.match(/^\d+$/) ? parseInt(answerText) : -1);
-            if (answerIdx === correctIndex || answerText === String(correctIndex)) isCorrect = true;
-          }
-          correctLabel = correctOpt.text || correctLabel;
-        } else if (question.correct_answer) {
-          const ca = question.correct_answer.trim();
-          const correctIdx = circledToIndex[ca] ?? letterToIndex[ca] ?? (ca.match(/^\d+$/) ? parseInt(ca) - 1 : -1);
-          const answerIdx = circledToIndex[answerText] ?? letterToIndex[answerText] ?? (answerText.match(/^\d+$/) ? parseInt(answerText) : -1);
-          if (correctIdx >= 0 && answerIdx >= 0) isCorrect = correctIdx === answerIdx;
-          else isCorrect = answerText === ca;
-          if (correctIdx >= 0 && opts[correctIdx]) correctLabel = opts[correctIdx].text || opts[correctIdx].label || ca;
-        }
+        const { isCorrect, correctLabel } = gradeMc(question.options, question.correct_answer, answer.content);
 
         const s = isCorrect ? question.max_score : 0;
         results.push({
@@ -344,7 +323,7 @@ async function performGrading(jobId: string, session_id: string) {
       }
 
       // 서술/단답/작업/실기 → 슬롯별 채점
-      const slots = parseSlots(question.submission_slots, question.type, question.max_score);
+      const slots = parseSlots(question.submission_slots, question.type, question.max_score, question);
       const values = getSlotValues(answer, slots);
       const slot_scores: Record<string, number> = {};
       const perSlotFeedback: string[] = [];

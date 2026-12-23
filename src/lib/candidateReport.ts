@@ -1,5 +1,7 @@
 // 응시자 1인 리포트 계산 — 화면과 분리한 순수 모듈 (테스트 가능, 이식성 §8)
 
+import { circledLabel, gradeMc } from './mcAnswer';
+
 export interface ReportQuestion {
   id: string;
   points: number;        // 배점 (exam_questions.points_override 우선)
@@ -93,4 +95,31 @@ export function questionTitle(content: string | null | undefined, fallback: stri
     .find(Boolean);
   if (!line) return fallback;
   return line.length > 60 ? line.slice(0, 60) + '…' : line;
+}
+
+export interface McReportLine {
+  chosen: string | null;   // '②'. 선택지에서 못 찾으면 원문, 미응답이면 null
+  correct: string | null;  // '③'. 정답을 알 수 없으면 null
+  isCorrect: boolean;
+}
+
+/** 리포트 문항별 표의 객관식 한 줄. 선택지가 없는 문항이면 undefined */
+/** 채점된 답안이면 정오는 저장된 점수를 따른다(채점관이 고친 점수가 리포트와 어긋나지 않게). 미채점이면 정답표로 계산 */
+export function mcReportLine(answerKey: unknown, content: string | null | undefined, storedScore?: number | null): McReportLine | undefined {
+  const key = (answerKey ?? {}) as { options?: unknown; correct_answer?: unknown };
+  if (!Array.isArray(key.options) || key.options.length === 0) return undefined;
+  const g = gradeMc(key.options, key.correct_answer, content);
+  const raw = (content ?? '').trim();
+  return {
+    chosen: g.chosenIndex >= 0 ? circledLabel(g.chosenIndex) : raw || null,
+    correct: g.correctIndex >= 0 ? circledLabel(g.correctIndex) : g.correctLabel.trim() || null,
+    isCorrect: storedScore != null && Number.isFinite(storedScore) ? storedScore > 0 : g.isCorrect,
+  };
+}
+
+/** '선택 ② · 정답 ③ ✗' / '선택 ② · 정답 ✓' / '미응답 · 정답 ③' — 인쇄해도 읽히게 글자로만 */
+export function mcLineText({ chosen, correct, isCorrect }: McReportLine): string {
+  if (chosen && isCorrect) return `선택 ${chosen} · 정답 ✓`;
+  const head = chosen ? `선택 ${chosen}` : '미응답';
+  return `${head}${correct ? ` · 정답 ${correct}` : ''}${chosen ? ' ✗' : ''}`;
 }

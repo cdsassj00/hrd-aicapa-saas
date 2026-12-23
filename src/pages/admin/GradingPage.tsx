@@ -21,6 +21,7 @@ import CrossTableDialog from '@/components/grading/CrossTableDialog';
 import { normalizeQuestion, getSlotValues, type SubmissionSlot, type NormalizedQuestion } from '@/lib/examStructure';
 import { downloadAnswerBundle, importScoresCsv, type BundleProgress } from '@/lib/examBulkExport';
 import SubmittedArtifacts from '@/components/grading/SubmittedArtifacts';
+import McAnswerView from '@/components/grading/McAnswerView';
 import MarkdownView from '@/components/exam/MarkdownView';
 
 /** 자동채점: exact / numeric. 결과는 슬롯 만점 또는 0, 사람이 덮어쓸 수 있음. */
@@ -764,7 +765,10 @@ export default function GradingPage() {
                             <span className="text-[10px] text-muted-foreground whitespace-nowrap">배점 {slot.max_score}점</span>
                           </div>
 
-                          {/* 응시자 입력값 */}
+                          {/* 응시자 입력값 — 객관식은 선택지와 정답을 함께 */}
+                          {question?.type === 'multiple_choice' && question.options?.length && slot.id === slots[0].id ? (
+                            <McAnswerView options={question.options} correctAnswer={question.correct_answer} content={row.answer?.content} />
+                          ) : (
                           <div className="bg-muted/40 rounded p-2 text-[12px] break-all">
                             <span className="text-[10px] text-muted-foreground block mb-1">응시자 입력</span>
                             {!val ? (
@@ -865,6 +869,7 @@ export default function GradingPage() {
                               <span className="whitespace-pre-wrap">{val}</span>
                             )}
                           </div>
+                          )}
 
                           {/* 정답/채점기준 */}
                           {(slot.correct_answer != null && slot.correct_answer !== '') && (
