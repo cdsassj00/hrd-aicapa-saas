@@ -85,6 +85,7 @@
 - `/landing`·`/landing.html`·`www` → `https://ai-hrd.com/` 301, 미리보기(*.workers.dev)는 robots 전부 차단 + `X-Robots-Tag: noindex`
 - robots.txt 는 도메인별 생성(앱 도메인은 로그인 뒤 화면 차단, /demo 허용), sitemap.xml 추가
 - 소개 페이지: 검색어 중심 title·description·keywords, canonical, JSON-LD(Organization·WebSite·Service), h1 하나로 정리
+- 소개 영상(1분 29초) 추가(2026-12-25): 첫 화면 "90초 영상 보기" → `#film` 구역. 표지(`film-poster.jpg`)를 눌러야 유튜브(`yoM56Sx6prg`, nocookie)를 불러온다. 정적 자산은 부분 전송(Range)을 지원하지 않아 mp4 를 직접 두지 않았다. JSON-LD VideoObject 추가
 - 남은 일(운영자): 네이버 서치어드바이저·구글 서치콘솔에 사이트 등록 → 소유 확인 값을 landing.html 주석 자리에 넣기 → sitemap.xml 제출
 
 ## 공개 체험 = 실제 화면 (2026-12)

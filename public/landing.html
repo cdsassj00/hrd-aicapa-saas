@@ -85,6 +85,20 @@
   },
   "description": "지원자가 실제 업무를 생성형 AI로 해내는지 작업형 과제로 검증합니다. 원격 감독, AI 작업 공간, 과정 기록 기반 채점, 6축 역량 리포트를 제공합니다.",
   "url": "https://ai-hrd.com/"
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "VideoObject",
+  "name": "AI가 쓴 글, 그냥 보낼 사람과 멈출 사람 | 채용 AI 역량평가 AI-HRD",
+  "description": "AI가 쓴 안내문 속 틀린 숫자 하나를 지원자가 찾아내는지, 실제 응시 화면으로 보여주는 90초 소개 영상",
+  "thumbnailUrl": "https://ai-hrd.com/film-poster.jpg",
+  "uploadDate": "2026-12-25",
+  "duration": "PT1M29S",
+  "embedUrl": "https://www.youtube-nocookie.com/embed/yoM56Sx6prg",
+  "inLanguage": "ko-KR",
+  "publisher": {
+   "@id": "https://ai-hrd.com/#org"
+  }
  }
 ]
 </script>
@@ -168,6 +182,8 @@
   .hero-copy{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 22px;z-index:5}
   .hero-line{position:absolute;max-width:min(920px,92vw);opacity:0;transform:translateY(34px);
     transition:opacity .4s ease,transform .4s cubic-bezier(.2,.7,.2,1);will-change:opacity,transform}
+  /* 숨은 문구가 위에 겹쳐 보이는 문구의 단추를 가로채지 않게 */
+  .hero-line:not(.show){pointer-events:none}
   .hero-line.show{opacity:1;transform:none}
   .hero-line .kicker{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);
     border-radius:999px;padding:7px 15px;font-size:13px;color:var(--mut);margin-bottom:22px;
@@ -424,6 +440,22 @@
   .pnote{margin-top:20px;font-size:12.5px;color:var(--faint)}
 
   /* ── 애니메이션 ─────────────────────────────────────── */
+  /* 소개 영상 — 표지를 눌러야 유튜브를 불러온다(첫 화면 속도·쿠키) */
+  .film{padding:88px 0 80px;scroll-margin-top:64px}
+  .film .wrap{max-width:1040px}
+  .film-head{text-align:center;margin-bottom:30px}
+  .film-head .lead{margin-left:auto;margin-right:auto;text-wrap:balance}
+  .film-box{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000;border:1px solid var(--line2);box-shadow:0 30px 90px rgba(0,0,0,.5)}
+  .film-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .film-play{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer;color:#fff;font:inherit}
+  .film-play img{width:100%;height:100%;object-fit:cover;display:block}
+  .film-play .tri{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:var(--accent);display:grid;place-items:center;box-shadow:0 10px 40px rgba(0,0,0,.5);transition:background .18s}
+  .film-play:hover .tri{background:var(--accent-hi)}
+  .film-play:focus-visible{outline:3px solid var(--accent-hi);outline-offset:-3px}
+  .film-play .len{position:absolute;right:16px;bottom:14px;padding:4px 10px;border-radius:7px;background:rgba(0,0,0,.72);font-size:13.5px}
+  .film-note{margin-top:14px;text-align:center;font-size:13px;color:var(--mut)}
+  @media(max-width:640px){.film{padding:56px 0 52px}.film-box{border-radius:12px}.film-play .tri{width:54px;height:54px;margin:-27px 0 0 -27px}.film-play .tri svg{width:22px;height:22px}}
+
   /* 등장 리빌 (fade-up) — JS 가 대상에 .rv 부여, 뷰포트 진입 시 .show */
   .rv{opacity:0;transform:translateY(28px);
     transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
@@ -522,6 +554,7 @@
         <div class="hero-line" data-line="0">
           <span class="kicker"><span class="dot"></span> 채용을 위한 AI 활용 역량평가 · 2026</span>
           <h1>AI 잘 쓰는 인재 검증을 위한<br><span class="em">국내 최초 작업형 AI 역량평가</span></h1>
+          <div class="row"><a class="btn btn-g" href="#film" data-film>▶ 90초 영상 보기</a></div>
         </div>
         <!-- 2 -->
         <div class="hero-line" data-line="1">
@@ -547,6 +580,25 @@
       </div>
 
       <div class="hero-scroll-hint" id="scrollHint"><span>스크롤</span><span class="mouse"></span></div>
+    </div>
+  </section>
+
+  <!-- 소개 영상 -->
+  <section class="film" id="film" aria-label="AI-HRD 소개 영상">
+    <div class="wrap">
+      <div class="film-head">
+        <span class="eyebrow">90초 영상</span>
+        <h2 class="sec">누가 그냥 보낼 사람이고, 누가 <span class="g-cool">멈출 사람</span>일까요?</h2>
+        <p class="lead">AI가 쓴 안내문에 틀린 숫자가 하나 있습니다. 지원자가 그 숫자를 찾아내는지, 실제 응시 화면으로 보여드립니다.</p>
+      </div>
+      <div class="film-box" id="filmBox">
+        <button class="film-play" type="button" aria-label="AI-HRD 소개 영상 재생 (1분 29초)">
+          <img src="/film-poster.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="면접관이 똑같이 'AI 잘 씁니다'라고 적힌 지원서 두 장을 들고 있는 장면">
+          <span class="tri"><svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></span>
+          <span class="len">1:29</span>
+        </button>
+      </div>
+      <p class="film-note">영상 속 회사·지원자·점수는 예시 데이터이고, 이야기 장면의 인물과 장소는 AI로 만들었습니다.</p>
     </div>
   </section>
 
@@ -875,6 +927,21 @@
     });
   }, {threshold:0.15});
   document.querySelectorAll('.rv').forEach(function(el){ io.observe(el); });
+
+  /* ── 소개 영상: 누른 뒤에 유튜브를 불러온다 ── */
+  var FILM_ID = 'yoM56Sx6prg', filmBox = document.getElementById('filmBox');
+  function playFilm(){
+    if(!filmBox || filmBox.querySelector('iframe')) return;
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + FILM_ID + '?autoplay=1&rel=0&playsinline=1';
+    f.title = 'AI-HRD 소개 영상';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    filmBox.replaceChildren(f);
+    f.focus();
+  }
+  if(filmBox) filmBox.querySelector('.film-play').addEventListener('click', playFilm);
 
   /* ── 카운트업 (count-up) — 숫자 스탯 ── */
   function countUp(el){
