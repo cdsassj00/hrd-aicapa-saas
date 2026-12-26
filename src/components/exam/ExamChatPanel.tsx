@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { MessageCircle, Send, AlertTriangle } from 'lucide-react';
+import { MessageSquare, Send, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -29,11 +29,11 @@ interface ChatMessage {
 }
 
 const QUICK_WARNINGS = [
-  { label: '🚨 부정행위 경고', message: '🚨 [경고] 부정행위가 감지되었습니다. 즉시 중단하지 않으면 시험이 강제 종료됩니다.' },
-  { label: '📷 카메라 확인', message: '📷 [안내] 카메라가 꺼져 있거나 얼굴이 보이지 않습니다. 카메라를 확인해주세요.' },
-  { label: '🖥️ 화면공유 확인', message: '🖥️ [안내] 화면 공유가 중단되었습니다. 화면 공유를 다시 시작해주세요.' },
-  { label: '⚠️ 탭 전환 경고', message: '⚠️ [경고] 허용되지 않은 탭 전환이 감지되었습니다. 반복 시 시험이 자동 제출됩니다.' },
-  { label: '📢 주의사항 안내', message: '📢 [안내] 시험 중 외부 자료 참조는 금지되어 있습니다. 유의해주세요.' },
+  { label: '부정행위 경고', message: '🚨 [경고] 부정행위가 감지되었습니다. 즉시 중단하지 않으면 시험이 강제 종료됩니다.' },
+  { label: '카메라 확인', message: '📷 [안내] 카메라가 꺼져 있거나 얼굴이 보이지 않습니다. 카메라를 확인해주세요.' },
+  { label: '화면공유 확인', message: '🖥️ [안내] 화면 공유가 중단되었습니다. 화면 공유를 다시 시작해주세요.' },
+  { label: '탭 전환 경고', message: '⚠️ [경고] 허용되지 않은 탭 전환이 감지되었습니다. 반복 시 시험이 자동 제출됩니다.' },
+  { label: '주의사항 안내', message: '📢 [안내] 시험 중 외부 자료 참조는 금지되어 있습니다. 유의해주세요.' },
 ];
 
 export default function ExamChatPanel({
@@ -238,8 +238,8 @@ export default function ExamChatPanel({
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
-          <Button variant="outline" size="sm" className="relative text-[11px] gap-1">
-            <MessageCircle className="h-3.5 w-3.5" />
+          <Button variant="outline" size="sm" className="relative">
+            <MessageSquare strokeWidth={1.7} />
             {currentRole === 'applicant' ? '감독관 채팅' : (applicantName || '채팅')}
             {unread > 0 && (
               <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-destructive text-destructive-foreground text-[9px] flex items-center justify-center">
@@ -253,7 +253,7 @@ export default function ExamChatPanel({
           isExaminer ? "w-[420px] sm:w-[480px]" : "w-[340px] sm:w-[380px]"
         )}>
           <SheetHeader className="p-4 border-b">
-            <SheetTitle className="text-[14px]">
+            <SheetTitle className="text-[16px]">
               {currentRole === 'applicant' ? '감독관 채팅' : `${applicantName || '응시자'} 채팅`}
             </SheetTitle>
           </SheetHeader>
@@ -280,30 +280,30 @@ export default function ExamChatPanel({
 
           <div ref={scrollRef} className="flex-1 overflow-auto p-3 space-y-2">
             {messages.length === 0 && (
-              <p className="text-center text-[11px] text-muted-foreground py-8">메시지가 없습니다</p>
+              <p className="text-center text-[13px] text-muted-foreground py-8">메시지가 없습니다</p>
             )}
             {messages.map((msg) => {
               const isMine = msg.sender_id === currentUserId;
               const isWarning = msg.message.startsWith('🚨') || msg.message.startsWith('⚠️');
               const senderIsExaminer = msg.sender_role === 'examiner' || msg.sender_role === 'org_admin' || msg.sender_role === 'org_owner';
-              const senderLabel = senderIsExaminer ? '🛡️ 감독관' : '👤 응시자';
+              const senderLabel = senderIsExaminer ? '감독관' : '응시자';
               return (
                 <div key={msg.id} className={cn("flex", isMine ? "justify-end" : "justify-start")}>
                   <div className={cn(
-                    "max-w-[85%] rounded-lg px-3 py-2 text-[12px] border",
+                    "max-w-[85%] rounded-lg px-3.5 py-2.5 text-[14px] border",
                     isMine && "bg-primary text-primary-foreground border-primary",
                     !isMine && isWarning && "bg-destructive/10 border-destructive/40 text-destructive",
                     !isMine && !isWarning && senderIsExaminer && "bg-primary/10 border-primary/40 text-foreground",
                     !isMine && !isWarning && !senderIsExaminer && "bg-muted border-border"
                   )}>
                     <p className={cn(
-                      "text-[9px] font-semibold mb-0.5 tracking-wide",
+                      "text-[11.5px] font-semibold mb-0.5",
                       isMine ? "text-primary-foreground/80" : senderIsExaminer ? "text-primary" : "text-muted-foreground"
                     )}>
                       {senderLabel}
                     </p>
                     <p className={cn("whitespace-pre-wrap", isWarning && !isMine && "font-semibold")}>{msg.message}</p>
-                    <p className={cn("text-[8px] mt-1", isMine ? "text-primary-foreground/60" : "text-muted-foreground")}>
+                    <p className={cn("text-[11px] mt-1", isMine ? "text-primary-foreground/60" : "text-muted-foreground")}>
                       {new Date(msg.created_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                     </p>
                   </div>
@@ -318,7 +318,7 @@ export default function ExamChatPanel({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="메시지를 입력하세요..."
-              className="text-[12px] h-9"
+              className="h-9 text-[14px] md:text-[14px]"
             />
             <Button size="sm" className="h-9 px-3" onClick={() => sendMessage()} disabled={!input.trim()}>
               <Send className="h-3.5 w-3.5" />

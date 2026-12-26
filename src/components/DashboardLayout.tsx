@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from '@/components/AppSidebar';
 import { TopBar } from '@/components/TopBar';
@@ -27,7 +28,7 @@ export function DashboardLayout() {
   if (isInExam) {
     return (
       <div className="min-h-screen flex flex-col w-full">
-        <main className="flex-1 overflow-auto p-6 bg-secondary/30">
+        <main className="flex-1 overflow-auto bg-muted p-6">
           <Outlet />
         </main>
       </div>
@@ -35,18 +36,20 @@ export function DashboardLayout() {
   }
 
   return (
-    <SidebarProvider>
-      <div className="min-h-screen flex w-full">
+    // 머리띠가 화면 전체 폭으로 위에 있고, 그 아래 왼쪽 메뉴 · 오른쪽 본문.
+    <SidebarProvider style={{ '--sidebar-width': '13.25rem' } as CSSProperties}>
+      <div className="flex min-h-svh w-full flex-col">
+        <TopBar />
+        <div className="flex w-full flex-1">
         <AppSidebar />
-        <div className="flex-1 flex flex-col min-w-0">
-          <TopBar />
-          <main className="flex-1 overflow-auto px-6 py-7 md:px-8">
-            <div className="mx-auto w-full max-w-[1200px]">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="app-main flex-1 overflow-auto px-6 py-8 md:px-10">
+            <div className="mx-auto w-full max-w-[1180px]">
               <Outlet />
             </div>
           </main>
-          <footer className="py-3 px-6 text-center border-t border-border/50">
-            <span className="text-[10.5px] text-muted-foreground/80">
+          <footer className="border-t px-6 py-3 text-center">
+            <span className="text-[11.5px] text-muted-foreground">
               {LEGAL.privacyUrl && (
                 <>
                   <a href={LEGAL.privacyUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">개인정보처리방침</a>
@@ -64,6 +67,7 @@ export function DashboardLayout() {
               {' · '}© {new Date().getFullYear()}
             </span>
           </footer>
+        </div>
         </div>
       </div>
     </SidebarProvider>

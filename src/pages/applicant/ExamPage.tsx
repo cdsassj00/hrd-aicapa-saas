@@ -1,12 +1,12 @@
+import { clearDrafts, dropDraft, draftRow, newerDrafts, putDraft, readDrafts, slotDraft, textDraft, type AnswerDraft } from '@/lib/answerDrafts';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ChevronLeft, ChevronRight, Clock, Upload, AlertTriangle, Video, VideoOff, Monitor, MonitorOff, WifiOff, SendHorizontal, Download, FileText, Megaphone, Bell, CheckCircle2, Circle } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Clock, Eye, Upload, AlertTriangle, Video, VideoOff, Monitor, MonitorOff, WifiOff, Download, FileText, Megaphone, Bell, CheckCircle2, Paperclip, ShieldCheck, Table2 } from 'lucide-react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -17,7 +17,7 @@ import { toLegacySet } from '@/lib/questionShape';
 import { inheritOrg } from '@/lib/inheritedOrg';
 import DailyProctor from '@/components/DailyProctor';
 import ExamBlackScreen from '@/components/exam/ExamBlackScreen';
-import ExamPolicyBanner, { questionTypeLabels } from '@/components/exam/ExamPolicyBanner';
+import ExamPolicyBanner, { ExamPolicyLabel, questionTypeLabels } from '@/components/exam/ExamPolicyBanner';
 import { ExamCustomTexts } from '@/lib/defaultCustomTexts';
 import McAnswerSelector from '@/components/exam/McAnswerSelector';
 import ExamChatPanel from '@/components/exam/ExamChatPanel';
@@ -42,12 +42,13 @@ import RecordingStatusBadge from '@/components/exam/RecordingStatusBadge';
 import { getSebProof, isInSeb } from '@/lib/seb';
 import SebRequiredNotice from '@/components/exam/SebRequiredNotice';
 import { useDemoMode } from '@/demo/DemoMode';
+import { BrandMark } from '@/components/BrandMark';
+import { PRODUCT_NAME } from '@/lib/brand';
+import { ArtifactPreviewDialog, usePreview } from '@/components/exam/ArtifactPreview';
+import { previewKind } from '../../../supabase/functions/_shared/artifactPreview';
 
-const categoryColors: Record<string, string> = {
-  '생성형AI활용': 'bg-grade-green-bg text-grade-green border-grade-green/20',
-  '데이터분석': 'bg-grade-blue-bg text-grade-blue border-grade-blue/20',
-  '서비스구현': 'bg-grade-black-bg text-grade-black border-grade-black/20',
-};
+const fileSize = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`);
+
 
 export default function ExamPage() {
   const navigate = useNavigate();
@@ -55,6 +56,7 @@ export default function ExamPage() {
   const { sessionId } = useParams();
   // 공개 체험(/demo): 같은 화면을 띄우되 카메라·녹화·부정행위 차단·이탈 방지는 켜지 않는다
   const demo = useDemoMode() === 'applicant';
+  const fixturePreview = usePreview();
   const { toast } = useToast();
   // 대기실에서 선택한 웹캠 deviceId — router state 유실 대비해 sessionStorage로 폴백
   const preferredVideoDeviceId: string | undefined =
@@ -179,6 +181,8 @@ export default function ExamPage() {
   // Fetch session, exam, and questions from DB
   useEffect(() => {
     if (!sessionId) return;
+    // 재전송이 먼저 끝나 지워지기 전에 읽어 둔다
+    const drafts = sessionId ? readDrafts(sessionId) : [];
     const fetchData = async (attempt = 1) => {
       try {
         const { data: sess, error: sessErr } = await supabase
@@ -317,7 +321,7 @@ export default function ExamPage() {
                 return r;
               }, 'questions'),
               withRetry(async () => {
-                const r = await supabase.from('answers').select('question_id, content, slot_values, file_url').eq('session_id', sessionId);
+                const r = await supabase.from('answers').select('question_id, content, slot_values, file_url, submitted_at').eq('session_id', sessionId);
                 if (r.error) throw r.error;
                 return r;
               }, 'answers'),
@@ -410,6 +414,11 @@ export default function ExamPage() {
                 Object.entries(a.slot_values).forEach(([k, v]) => { m[k] = v == null ? '' : String(v); });
                 sv[a.question_id] = m;
               }
+            });
+            // 서버로 가기 전에 창이 닫혀 이 브라우저에만 남은 답을 되살린다
+            newerDrafts(drafts, existingAnswers).forEach(d => {
+              if (d.kind === 'slot') sv[d.question_id] = d.slot_values ?? {};
+              else ans[d.question_id] = d.content;
             });
             setAnswers(ans);
             setSlotValues(sv);
@@ -540,8 +549,8 @@ export default function ExamPage() {
     const thresholds: { sec: number; title: string; desc: string; variant?: 'default' | 'destructive' }[] = [
       { sec: 300, title: '⏰ 5분 남았습니다', desc: '시간이 종료되면 자동으로 제출됩니다. 마무리해 주세요.' },
       { sec: 180, title: '⏰ 3분 남았습니다', desc: '곧 자동 제출됩니다. 답안을 점검해 주세요.', variant: 'destructive' },
-      { sec: 60,  title: '⚠️ 1분 남았습니다', desc: '잠시 후 자동 제출됩니다.', variant: 'destructive' },
-      { sec: 30,  title: '⚠️ 30초 남았습니다', desc: '곧 자동 제출됩니다.', variant: 'destructive' },
+      { sec: 60,  title: '1분 남았습니다', desc: '잠시 후 자동 제출됩니다.', variant: 'destructive' },
+      { sec: 30,  title: '30초 남았습니다', desc: '곧 자동 제출됩니다.', variant: 'destructive' },
     ];
     for (const t of thresholds) {
       if (timeLeft !== null && timeLeft <= t.sec && timeLeft > 0 && !warnedRef.current[t.sec]) {
@@ -721,45 +730,38 @@ export default function ExamPage() {
 
 
 
-  const saveAnswer = useCallback(async (questionId: string, content: string) => {
-    if (!sessionId) return;
-    const payload = {
-      session_id: sessionId,
-      question_id: questionId,
-      content,
-      submitted_at: new Date().toISOString(),
-    };
+  // 답안 저장(글·칸 공통). 두 번 실패하면 임시 보관함에 남겨 두고 30초마다 다시 보낸다.
+  const saveDraft = useCallback(async (draft: AnswerDraft) => {
+    const { kind } = draft;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const { error } = await supabase
           .from('answers')
-          .upsert(inheritOrg<'answers'>(payload), { onConflict: 'session_id,question_id' });
-        if (!error) {
-          trackAction('answer_save', { questionId, length: content.length }, sessionId);
-          return;
-        }
-        throw error;
+          .upsert(inheritOrg<'answers'>(draftRow(draft)), { onConflict: 'session_id,question_id' });
+        if (error) throw error;
+        dropDraft(draft);
+        trackAction('answer_save', kind === 'slot'
+          ? { questionId: draft.question_id, slots: Object.keys(draft.slot_values ?? {}).length }
+          : { questionId: draft.question_id, length: draft.content.length }, draft.session_id);
+        return;
       } catch {
-        if (attempt < 2) {
-          await new Promise(r => setTimeout(r, 2000));
-          continue;
-        }
-        try {
-          const key = `pendingAnswers_${sessionId}`;
-          const list = JSON.parse(localStorage.getItem(key) || '[]');
-          const idx = list.findIndex((it: any) => it.kind === 'text' && it.question_id === questionId);
-          const item = { kind: 'text', ...payload };
-          if (idx >= 0) list[idx] = item; else list.push(item);
-          localStorage.setItem(key, JSON.stringify(list.slice(-200)));
-          toast({
-            title: '답안 임시 저장됨',
-            description: '서버 연결 불안정으로 답안을 임시 보관 중입니다. 자동으로 재전송됩니다.',
-            variant: 'destructive',
-          });
-        } catch { /* localStorage 가득 차도 무시 */ }
+        if (attempt < 2) await new Promise(r => setTimeout(r, 2000));
       }
     }
-  }, [sessionId, toast]);
+    // 저장하는 사이 더 쓴 글이 있으면 그것이 이미 보관돼 있다 — 옛 내용으로 덮지 않는다
+    const kept = readDrafts(draft.session_id).some(d => d.kind === kind && d.question_id === draft.question_id) || putDraft(draft);
+    if (kept) {
+      toast({
+        title: '답안 임시 저장됨',
+        description: '서버 연결 불안정으로 답안을 임시 보관 중입니다. 자동으로 재전송됩니다.',
+        variant: 'destructive',
+      });
+    }
+  }, [toast]);
+
+  const saveAnswer = useCallback(async (questionId: string, content: string) => {
+    if (sessionId) await saveDraft(textDraft(sessionId, questionId, content));
+  }, [sessionId, saveDraft]);
 
   const saveTimeoutRef = useRef<Record<string, NodeJS.Timeout>>({});
   const clearAllSaveTimeouts = () => {
@@ -768,6 +770,7 @@ export default function ExamPage() {
   };
   const handleAnswerChange = (questionId: string, content: string) => {
     setAnswers(prev => ({ ...prev, [questionId]: content }));
+    if (sessionId) putDraft(textDraft(sessionId, questionId, content));
     const map = saveTimeoutRef.current;
     if (map[questionId]) clearTimeout(map[questionId]);
     map[questionId] = setTimeout(() => {
@@ -778,78 +781,30 @@ export default function ExamPage() {
 
   // 슬롯 값 저장 (세트형/슬롯형 문항 전용)
   const saveSlotValues = useCallback(async (questionId: string, sv: Record<string, string>) => {
-    if (!sessionId) return;
-    const payload = {
-      session_id: sessionId,
-      question_id: questionId,
-      content: '',
-      slot_values: sv as any,
-      submitted_at: new Date().toISOString(),
-    };
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const { error } = await supabase
-          .from('answers')
-          .upsert(inheritOrg<'answers'>(payload), { onConflict: 'session_id,question_id' });
-        if (!error) {
-          trackAction('answer_save', { questionId, slots: Object.keys(sv).length }, sessionId);
-          return;
-        }
-        throw error;
-      } catch {
-        if (attempt < 2) {
-          await new Promise(r => setTimeout(r, 2000));
-          continue;
-        }
-        try {
-          const key = `pendingAnswers_${sessionId}`;
-          const list = JSON.parse(localStorage.getItem(key) || '[]');
-          const idx = list.findIndex((it: any) => it.kind === 'slot' && it.question_id === questionId);
-          const item = { kind: 'slot', ...payload };
-          if (idx >= 0) list[idx] = item; else list.push(item);
-          localStorage.setItem(key, JSON.stringify(list.slice(-200)));
-          toast({
-            title: '답안 임시 저장됨',
-            description: '서버 연결 불안정으로 답안을 임시 보관 중입니다. 자동으로 재전송됩니다.',
-            variant: 'destructive',
-          });
-        } catch { /* silent */ }
-      }
-    }
-  }, [sessionId, toast]);
+    if (sessionId) await saveDraft(slotDraft(sessionId, questionId, sv));
+  }, [sessionId, saveDraft]);
 
-  // localStorage 백업 답안 flush
+  // 임시 보관함에 남은 답안 보내기
   const flushPendingAnswers = useCallback(async () => {
     if (!sessionId) return;
-    const key = `pendingAnswers_${sessionId}`;
-    let list: any[] = [];
-    try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch { return; }
-    if (!Array.isArray(list) || list.length === 0) return;
-    const remaining: any[] = [];
-    for (const item of list) {
+    for (const draft of readDrafts(sessionId)) {
       try {
-        const { kind, ...payload } = item;
         const { error } = await supabase
           .from('answers')
-          .upsert(inheritOrg<'answers'>(payload), { onConflict: 'session_id,question_id' });
-        if (error) remaining.push(item);
-      } catch {
-        remaining.push(item);
-      }
-    }
-    if (remaining.length === 0) {
-      localStorage.removeItem(key);
-    } else {
-      localStorage.setItem(key, JSON.stringify(remaining));
+          .upsert(inheritOrg<'answers'>(draftRow(draft)), { onConflict: 'session_id,question_id' });
+        if (!error) dropDraft(draft);
+      } catch { /* 남겨 두고 다음 차례에 다시 보낸다 */ }
     }
   }, [sessionId]);
 
-  // 마운트 시 1회 + 30초마다 자동 재전송
+  // 마운트 시 1회 + 30초마다 + 창을 떠날 때 자동 재전송
   useEffect(() => {
     if (!sessionId) return;
     flushPendingAnswers();
     const interval = setInterval(flushPendingAnswers, 30000);
-    return () => clearInterval(interval);
+    const onLeave = () => { if (document.hidden) flushPendingAnswers(); };
+    document.addEventListener('visibilitychange', onLeave);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onLeave); };
   }, [sessionId, flushPendingAnswers]);
 
   const slotSaveTimeoutRef = useRef<Record<string, NodeJS.Timeout>>({});
@@ -857,6 +812,7 @@ export default function ExamPage() {
     setSlotValues(prev => {
       const next = { ...prev, [questionId]: { ...(prev[questionId] || {}), [slotId]: value } };
       const merged = next[questionId];
+      if (sessionId) putDraft(slotDraft(sessionId, questionId, merged));
       clearTimeout(slotSaveTimeoutRef.current[questionId]);
       // 파일 슬롯은 storage 업로드 직후 즉시 저장, 그 외는 debounce 2s
       const isFile = value.startsWith('slots/'); // SlotAnswerPanel 이 업로드 후 storage path 반환
@@ -933,6 +889,7 @@ export default function ExamPage() {
     // [7] Track submit + flush all queued actions immediately
     trackAction('submit', { reason, answeredCount: pending.length }, sessionId);
     await flushActions();
+    clearDrafts(sessionId);
 
     // [10] Clear state before navigate to prevent residual question display
     setQuestions([]);
@@ -971,7 +928,7 @@ export default function ExamPage() {
             else console.error('[is_flagged update failed]', error);
           }
         })();
-        sonnerToast.warning('⚠️ 화면 공유가 중단되었습니다', {
+        sonnerToast.warning('화면 공유가 중단되었습니다', {
           description: '우측 패널에서 다시 공유해 주세요. 이 행위는 기록됩니다.',
           duration: 8000,
         });
@@ -1012,33 +969,6 @@ export default function ExamPage() {
   // 작업형: AI 작업 공간의 작업 폴더와, 답안 칸에서 고른(제출한) 결과물. 문항별로 둔다.
   const [agentFiles, setAgentFiles] = useState<Record<string, SandboxFile[]>>({});
 
-  // AI 작업 공간 폭 — 경계선 드래그로 조절, 브라우저에 기억한다.
-  const AGENT_MIN = 360, AGENT_MAX = 760;
-  const [agentWidth, setAgentWidth] = useState<number>(() => {
-    try {
-      const v = Number(localStorage.getItem('exam.agentWidth'));
-      return v >= AGENT_MIN && v <= AGENT_MAX ? v : 460;
-    } catch { return 460; }
-  });
-  const startAgentResize = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startW = agentWidth;
-    let last = startW;
-    const onMove = (ev: MouseEvent) => {
-      last = Math.min(AGENT_MAX, Math.max(AGENT_MIN, startW + (startX - ev.clientX)));
-      setAgentWidth(last);
-    };
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      document.body.style.cursor = '';
-      try { localStorage.setItem('exam.agentWidth', String(last)); } catch { /* 저장 못 해도 동작 */ }
-    };
-    document.body.style.cursor = 'col-resize';
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }, [agentWidth]);
   const [agentSubmitted, setAgentSubmitted] = useState<Record<string, string[]>>({});
 
   // answeredSet: questions/answers/slotValues 가 바뀔 때만 재계산
@@ -1298,7 +1228,8 @@ export default function ExamPage() {
 
   return (
 
-    <div className="flex flex-col h-[calc(100vh-7.5rem)] -m-6">
+    <div className="fixed inset-0 flex flex-col bg-background">
+      {/* 화면 전체를 쓴다. 예전 높이(100vh-7.5rem)는 응시 화면에 없는 상단 메뉴 몫을 빼서 아래에 빈 띠가 남았다. */}
       {/* 2단계 시험 1단계 전체화면 강제 오버레이 */}
       {isPhasedExam && inPhase1 && phase1FsBlocked && (
         <div className="fixed inset-0 z-[9999] bg-background/98 backdrop-blur-md flex items-center justify-center p-8">
@@ -1376,16 +1307,18 @@ export default function ExamPage() {
 
 
 
+      <ArtifactPreviewDialog source={fixturePreview.source} onClose={fixturePreview.close} />
+
       {/* Feature 1: Announcement modal */}
       <Dialog open={!!announcement} onOpenChange={() => setAnnouncement(null)}>
-        <DialogContent className="max-w-[420px] border-primary/50">
+        <DialogContent className="max-w-[420px]">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-primary text-[16px]">
-              <Megaphone className="h-5 w-5" />
-              📢 전체 공지
+            <DialogTitle className="flex items-center gap-2 text-[18px]">
+              <Megaphone className="h-5 w-5" strokeWidth={1.7} />
+              전체 공지
             </DialogTitle>
           </DialogHeader>
-          <div className="bg-primary/5 border border-primary/20 rounded-lg p-4">
+          <div className="rounded-lg border bg-muted p-4">
             <p className="text-[14px] font-medium whitespace-pre-wrap leading-relaxed">{announcement}</p>
           </div>
           <Button onClick={() => setAnnouncement(null)} className="w-full">확인</Button>
@@ -1394,33 +1327,30 @@ export default function ExamPage() {
 
       {/* Connection warning banner */}
       {!proctorStatus.connected && !loading && !proctoringDisabledForSet && !noProctor && (
-        <div className="flex items-center gap-2 px-6 py-2 bg-destructive/10 border-b text-[12px] text-destructive font-medium">
+        <div className="flex items-center gap-2 px-[30px] py-2 bg-destructive/10 border-b text-[13px] text-destructive font-medium">
           <WifiOff className="h-4 w-4" />
-          온라인 감독 기능이 정상 동작 중이지 않습니다. 우측 패널에서 재연결해 주세요.
+          온라인 감독 기능이 정상 동작 중이지 않습니다. 왼쪽 아래 감독 화면에서 재연결해 주세요.
         </div>
       )}
 
       {/* 부정행위 감지 비활성 안내 (세트 옵션) */}
       {proctoringDisabledForSet && (
-        <div className="flex items-center gap-2 px-6 py-2 bg-amber-50 border-b border-amber-200 text-[12px] text-amber-800 font-medium">
+        <div className="flex items-center gap-2 px-[30px] py-2 bg-warning/10 border-b text-[13px] text-warning font-medium">
           <AlertTriangle className="h-4 w-4" />
           이 문제는 외부 도구(생성형 AI 등) 사용이 허용된 구간으로, 부정행위 감지(전체화면/얼굴/음성)가 일시 비활성화되어 있습니다.
         </div>
       )}
 
-      {/* All answered banner */}
+      {/* 모두 작성 — 제출 버튼은 하단에 늘 보인다 */}
       {allAnswered && (
-        <div className="flex items-center justify-between px-6 py-2 bg-success/10 border-b">
-          <span className="text-[12px] text-success font-medium">✅ 모든 문제 작성 완료! 최종 제출해 주세요.</span>
-          <Button size="sm" variant="destructive" className="h-7 text-[11px] gap-1" onClick={() => { setConfirmUnanswered(false); setSubmitOpen(true); }}>
-            <SendHorizontal className="h-3 w-3" /> 최종 제출
-          </Button>
+        <div role="status" className="flex items-center gap-2 border-b bg-success/10 px-[30px] py-2 text-[13px] font-medium text-success">
+          <CheckCircle2 className="h-4 w-4" /> 모든 문항을 작성했습니다. 검토한 뒤 아래 [최종 제출]을 눌러 주세요.
         </div>
       )}
 
       {/* 2단계 시험: 1단계 안내 배너 */}
       {inPhase1 && (
-        <div className="flex items-center gap-2 px-6 py-2 bg-blue-50 border-b border-blue-200 text-[12px] text-blue-900 font-medium">
+        <div className="flex items-center gap-2 px-[30px] py-2 bg-muted border-b text-[13px] font-medium">
           <AlertTriangle className="h-4 w-4" />
           <span className="flex-1">
             1단계: 객관식·단답형 ({(exam as any)?.phase1_minutes ?? 10}분) — 시간 종료 시 자동으로 작업형으로 전환되며, 이후 1단계 답안은 수정할 수 없습니다.
@@ -1428,27 +1358,32 @@ export default function ExamPage() {
         </div>
       )}
 
-      {/* Top timer bar */}
-      <div className={cn("flex items-center justify-between px-6 py-2 border-b shrink-0", isWarning ? "bg-destructive/10" : "bg-card")}>
-        <span className="text-[13px] font-medium">{examTitle}</span>
-        <div className="flex items-center gap-3">
-          <div className={cn("flex items-center gap-2 text-[13px] font-mono font-bold", isWarning && "text-destructive")}>
-            <Clock className="h-4 w-4" />
+      {/* 머리띠 — 시험 이름 · 남은 시간 · 감독 상태 · 공지 · 채팅 */}
+      <div className="flex h-[70px] shrink-0 items-center gap-4 border-b bg-background px-[30px]">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <BrandMark size={24} className="shrink-0" />
+          <span className="hidden shrink-0 text-[20px] font-bold tracking-[-0.045em] lg:inline">{PRODUCT_NAME}</span>
+          <span className="mx-2 h-6 w-px shrink-0 bg-border" aria-hidden />
+          <span className="truncate text-[15px] font-semibold" title={examTitle}>{examTitle}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {/* [1] 절대종료 모드: 고정 종료 시각 명시 표시 (오해 방지) */}
+          {(session as any)?.exams?.use_absolute_end && (
+            <span className="whitespace-nowrap text-[12px] text-muted-foreground">
+              종료 시각: {new Date(new Date((session as any).exams.exam_date).getTime() + ((session as any).exams.duration_minutes || 90) * 60000).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' })} KST (고정)
+            </span>
+          )}
+          <div
+            className={cn("flex items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1 text-[17px] font-semibold", isWarning && "bg-destructive/10 text-destructive")}
+            aria-label="남은 시간"
+          >
+            {isWarning ? <AlertTriangle className="h-[18px] w-[18px]" strokeWidth={1.8} /> : <Clock className="h-[18px] w-[18px]" strokeWidth={1.7} />}
             {isTimerLoading
               ? '준비중...'
               : inPhase1
                 ? `1단계 ${String(phase1Mins).padStart(2, '0')}:${String(phase1Secs).padStart(2, '0')}`
                 : `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`}
-            {isWarning && <AlertTriangle className="h-4 w-4" />}
           </div>
-          {/* [1] 절대종료 모드: 고정 종료 시각 명시 표시 (오해 방지) */}
-          {(session as any)?.exams?.use_absolute_end && (
-            <span className="text-[11px] text-muted-foreground whitespace-nowrap">
-              종료 시각: {new Date(new Date((session as any).exams.exam_date).getTime() + ((session as any).exams.duration_minutes || 90) * 60000).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul' })} KST (고정)
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
           {/* Connection status icons */}
           {demo && (
             <div className="flex items-center gap-1.5" title="체험에서는 카메라·화면공유를 켜지 않습니다">
@@ -1461,25 +1396,20 @@ export default function ExamPage() {
             {proctorStatus.screenOn ? <Monitor className="h-3.5 w-3.5 text-success" /> : <MonitorOff className="h-3.5 w-3.5 text-destructive" />}
           </div>}
           {demo
-            ? <span className="text-[11px] text-muted-foreground">체험 · 녹화 안 함</span>
+            ? <span className="whitespace-nowrap text-[13px] text-muted-foreground">체험 · 녹화 안 함</span>
             : onsite
-            ? <span className="text-[11px] text-muted-foreground" data-testid="onsite-badge">현장 시험</span>
+            ? <span className="whitespace-nowrap text-[13px] text-muted-foreground" data-testid="onsite-badge">현장 시험</span>
             : <RecordingStatusBadge status={recStatus} onRetry={recRetry} />}
-          {violationCount > 0 && <span className="text-[11px] text-destructive font-medium">부정행위 감지: {violationCount}회</span>}
-          <span className="text-[12px] text-muted-foreground">
-            {isPhasedExam
-              ? `${inPhase1 ? '1단계' : '작업형'} 문항 ${Math.max(1, allowedIndices.indexOf(currentQ) + 1)} / ${allowedIndices.length}`
-              : `문제 ${currentQ + 1} / ${questions.length}`}
-          </span>
+          {violationCount > 0 && <span className="whitespace-nowrap text-[13px] font-medium text-destructive">부정행위 감지: {violationCount}회</span>}
 
           {/* 공지사항 히스토리 (상시 재확인) */}
           <Popover open={announcementPopoverOpen} onOpenChange={setAnnouncementPopoverOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="relative text-[11px] gap-1 h-7 px-2">
-                <Bell className="h-3.5 w-3.5" />
+              <Button variant="outline" size="sm" className="relative">
+                <Bell strokeWidth={1.7} />
                 공지
                 {announcementHistory.length > 0 && (
-                  <span className="ml-0.5 rounded-full bg-primary text-primary-foreground text-[9px] px-1.5 py-0.5 leading-none">
+                  <span className="rounded-full bg-primary px-1.5 py-0.5 text-[11px] leading-none text-primary-foreground">
                     {announcementHistory.length}
                   </span>
                 )}
@@ -1487,16 +1417,16 @@ export default function ExamPage() {
             </PopoverTrigger>
             <PopoverContent className="w-[360px] p-0" align="end">
               <div className="px-3 py-2 border-b flex items-center gap-2">
-                <Megaphone className="h-4 w-4 text-primary" />
-                <span className="text-[12px] font-semibold">전체 공지 내역</span>
+                <Megaphone className="h-4 w-4" strokeWidth={1.7} />
+                <span className="text-[13px] font-semibold">전체 공지 내역</span>
               </div>
               <div className="max-h-[320px] overflow-auto p-2 space-y-1.5">
                 {announcementHistory.length === 0 ? (
-                  <p className="text-[11px] text-muted-foreground text-center py-6">등록된 공지가 없습니다.</p>
+                  <p className="text-[13px] text-muted-foreground text-center py-6">등록된 공지가 없습니다.</p>
                 ) : announcementHistory.map(a => (
-                  <div key={a.id} className="rounded-md border bg-primary/5 border-primary/20 px-3 py-2">
-                    <p className="text-[12px] font-medium whitespace-pre-wrap leading-snug">{a.message}</p>
-                    <p className="text-[10px] text-muted-foreground mt-1">
+                  <div key={a.id} className="rounded-md border px-3 py-2">
+                    <p className="text-[13.5px] font-medium whitespace-pre-wrap leading-snug">{a.message}</p>
+                    <p className="text-[12px] text-muted-foreground mt-1">
                       {new Date(a.created_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
                     </p>
                   </div>
@@ -1512,17 +1442,17 @@ export default function ExamPage() {
       </div>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* 왼쪽 — 문항 목록 + 작성 체크 (Turo 방식) */}
-        <aside className="hidden md:flex w-56 shrink-0 flex-col border-r bg-card">
-          <div className="px-4 pt-4 pb-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {isPhasedExam ? (inPhase1 ? '1단계 문항' : '작업형 문항') : '문항'}
-            </div>
-            <div className="mt-1 text-[12px] text-muted-foreground tabular-nums">
-              작성 {answeredSet.size}/{questions.length}
-            </div>
+        {/* 왼쪽 — 문항 목록 + 작성 체크 */}
+        <aside className="hidden w-[200px] shrink-0 flex-col border-r bg-sidebar-background md:flex">
+          <div className="flex items-baseline justify-between px-6 pb-3 pt-6 text-[13px] text-muted-foreground">
+            <span>{isPhasedExam ? (inPhase1 ? '1단계 문항' : '작업형 문항') : '문항 목록'}</span>
+            <span aria-label="현재 문항 / 전체">
+              {isPhasedExam
+                ? `${Math.max(1, allowedIndices.indexOf(currentQ) + 1)} / ${allowedIndices.length}`
+                : `${currentQ + 1} / ${questions.length}`}
+            </span>
           </div>
-          <nav className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
+          <nav aria-label="문항 목록" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 pb-3">
             {questions.map((q: any, i: number) => {
               const allowed = isAllowedQ(q);
               if (isPhasedExam && !allowed) return null;
@@ -1537,31 +1467,27 @@ export default function ExamPage() {
                   type="button"
                   disabled={!allowed}
                   onClick={() => allowed && setCurrentQ(i)}
+                  aria-current={current ? 'step' : undefined}
+                  aria-label={`문항 ${label} ${questionTypeLabels[q.type] || ''}${done ? ' · 작성함' : ''}`}
                   className={cn(
-                    "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors disabled:opacity-40",
-                    current ? "bg-primary/10 text-primary font-medium" : "hover:bg-muted",
+                    "flex h-11 w-full items-center gap-4 rounded-[7px] px-3 text-left text-[15px] transition-colors disabled:opacity-40",
+                    current ? "bg-sidebar-accent font-semibold text-sidebar-accent-foreground" : "text-foreground/80 hover:bg-accent",
                   )}
                 >
-                  {done
-                    ? <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
-                    : <Circle className={cn("h-4 w-4 shrink-0", current ? "text-primary" : "text-muted-foreground/40")} />}
-                  <span className="truncate">
-                    문항 {label}
-                    <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
-                      {questionTypeLabels[q.type] || ''}
-                    </span>
-                  </span>
+                  <span className="text-[13px]">{String(label).padStart(2, '0')}</span>
+                  <span className="truncate">{questionTypeLabels[q.type] || '문항'}</span>
+                  {done && <Check className="ml-auto h-4 w-4 shrink-0 text-success" strokeWidth={2.2} />}
                 </button>
               );
             })}
           </nav>
 
           {/* 감독 카메라 — 늘 마운트(웹캠·화면공유 스트림을 쥐고 있다). 작게 고정. */}
-          <div className="shrink-0 border-t p-2.5">
+          <div className="mx-4 shrink-0 border-t py-3.5">
         {demo && (
-          <div className="flex aspect-video flex-col items-center justify-center gap-1 rounded-md border bg-muted/60 text-muted-foreground">
-            <VideoOff className="h-5 w-5" />
-            <span className="text-[10.5px]">감독 카메라 · 체험에서는 꺼짐</span>
+          <div className="px-2">
+            <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><ShieldCheck className="h-4 w-4" strokeWidth={1.7} /> 체험 모드</p>
+            <p className="mt-1 text-[12.5px] text-muted-foreground">카메라를 켜지 않고 녹화하지 않습니다.</p>
           </div>
         )}
         {session?.exam_id && !noProctor && (
@@ -1581,66 +1507,83 @@ export default function ExamPage() {
 
           />
         )}
-            <p className="mt-1.5 px-0.5 text-[10.5px] leading-snug text-muted-foreground">
-              감독 화면은 시험 종료 시까지 켜 두세요.
-            </p>
+            {!demo && !noProctor && (
+              <p className="mt-2 text-[12px] leading-snug text-muted-foreground">감독 화면은 시험 종료 시까지 켜 두세요.</p>
+            )}
           </div>
         </aside>
 
+        {/* 문항 + AI 작업 공간 */}
+        <div className="relative flex min-w-0 flex-1 overflow-hidden">
         {/* 가운데 — 문항 */}
-        <div className="flex-1 min-w-0 overflow-auto p-6">
-          <div className="max-w-[800px] mx-auto space-y-4">
+        <div className="min-w-0 flex-1 overflow-auto px-9 pb-10 pt-8">
+          <div className="mx-auto max-w-[760px]">
             {currentSet && (
-              <SetScenarioCard set={currentSet} questionPosition={setPosition} />
+              <div className="mb-7"><SetScenarioCard set={currentSet} questionPosition={setPosition} /></div>
             )}
-            <ExamPolicyBanner questionType={question.type} customTexts={examCustomTexts} inWorkspace={question.tool_req === 'code_sandbox'} />
 
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className={cn("text-[11px]", categoryColors[question.category])}>
-                {questionTypeLabels[question.type] || question.type}
-              </Badge>
-              <span className="text-[11px] text-muted-foreground">배점: {question.max_score}점</span>
+            <div className="flex items-center gap-3 text-[14px] text-muted-foreground">
+              <span className="font-semibold text-primary">
+                문항 {String(isPhasedExam ? ((inPhase1 ? phase1DisplayPos.get(question.id) : phase2DisplayPos.get(question.id)) ?? currentQ + 1) : currentQ + 1).padStart(2, '0')}
+              </span>
+              <span>{questionTypeLabels[question.type] || question.type} · {question.max_score}점</span>
+              <ExamPolicyLabel questionType={question.type} className="ml-auto" />
             </div>
 
-            <div className="bg-card border rounded-lg px-5 py-4">
-              <MarkdownView content={question.content} variant="question" className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-0" />
-            </div>
-
+            <MarkdownView content={question.content} variant="question" lead className="mt-3 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" />
 
             {/* 실습 자료 (question_fixtures). 첨부파일과 달리 Storage 가 아니라
                 DB 에 있고 세션 소유권으로 잠겨 있다 — public 버킷에 두면 문제가
                 유출된다(0032). 내용을 그대로 내려받게 한다. */}
             {(fixtures[question.id] ?? []).length > 0 && (
-              <div className="space-y-1.5 p-3 rounded-md bg-sky-50 border border-sky-200 dark:bg-sky-950/30 dark:border-sky-900">
-                <p className="text-[11px] font-medium text-sky-700 dark:text-sky-300">
-                  실습 자료 {(fixtures[question.id] ?? []).length}건
-                </p>
-                <div className="flex flex-wrap gap-1.5">
+              <div className="mt-6">
+                <ul className="divide-y rounded-[9px] border bg-card" aria-label="과제 자료">
                   {(fixtures[question.id] ?? []).map((f) => (
-                    <Button
-                      key={f.path}
-                      variant="outline"
-                      size="sm"
-                      className="h-7 text-[11px]"
-                      onClick={() => {
-                        const blob = new Blob([f.content], { type: `${f.mime_type};charset=utf-8` });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = f.path.split('/').pop() || f.path;
-                        document.body.appendChild(a);
-                        a.click();
-                        a.remove();
-                        URL.revokeObjectURL(url);
-                      }}
-                    >
-                      <Download className="h-3 w-3 mr-1" />
-                      {f.path}
-                    </Button>
+                    <li key={f.path} className="flex items-center gap-3.5 px-4 py-3.5">
+                      {/\.(csv|xlsx?)$/i.test(f.path)
+                        ? <Table2 className="h-[18px] w-[18px] shrink-0" strokeWidth={1.7} />
+                        : <FileText className="h-[18px] w-[18px] shrink-0" strokeWidth={1.7} />}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px]">{f.path}</div>
+                        <div className="text-[12.5px] text-muted-foreground">과제 자료 · {fileSize(new Blob([f.content]).size)}</div>
+                      </div>
+                      {previewKind(f.path) !== 'none' && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-9 w-9"
+                          aria-label={`${f.path} 보기`}
+                          title="보기"
+                          onClick={() => fixturePreview.open({ name: f.path.split('/').pop() || f.path, bytes: new TextEncoder().encode(f.content) })}
+                        >
+                          <Eye className="!h-[18px] !w-[18px]" strokeWidth={1.7} />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9"
+                        aria-label={`${f.path} 내려받기`}
+                        title="내려받기"
+                        onClick={() => {
+                          const blob = new Blob([f.content], { type: `${f.mime_type};charset=utf-8` });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = f.path.split('/').pop() || f.path;
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
+                          URL.revokeObjectURL(url);
+                        }}
+                      >
+                        <Download className="!h-[18px] !w-[18px]" strokeWidth={1.7} />
+                      </Button>
+                    </li>
                   ))}
-                </div>
+                </ul>
                 {question.tool_req === 'code_sandbox' && (
-                  <p className="text-[10.5px] text-sky-700/80 dark:text-sky-300/80">
+                  <p className="mt-2 text-[12.5px] text-muted-foreground">
                     같은 자료가 AI 작업 공간의 작업 폴더에도 들어 있습니다.
                   </p>
                 )}
@@ -1649,16 +1592,16 @@ export default function ExamPage() {
 
             {/* 문제 첨부파일 다운로드 */}
             {question.attachments && (question.attachments as any[]).length > 0 && (
-              <div className="space-y-1.5 p-3 rounded-md bg-muted/50 border">
+              <div className="mt-6 rounded-[9px] border bg-card px-4 py-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11px] font-medium text-muted-foreground">📎 첨부파일</p>
+                  <p className="text-[13px] text-muted-foreground">첨부파일</p>
                   {(question.attachments as any[]).length > 1 && (
                     <button
                       type="button"
                       onClick={() => downloadAttachmentsAsZip(question.attachments as any[], `문제_${currentQ + 1}_첨부.zip`).catch((err) => toast({ title: '다운로드 실패', description: err.message, variant: 'destructive' }))}
-                      className="text-[11px] text-primary hover:underline inline-flex items-center gap-1"
+                      className="inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"
                     >
-                      <Download className="h-3 w-3" />ZIP 전체 다운로드
+                      <Download className="h-3.5 w-3.5" />ZIP 전체 다운로드
                     </button>
                   )}
                 </div>
@@ -1669,9 +1612,9 @@ export default function ExamPage() {
                       type="button"
                       key={idx}
                       onClick={() => downloadAttachment(att, idx).catch((err) => toast({ title: '다운로드 실패', description: err.message, variant: 'destructive' }))}
-                      className="flex items-center gap-1.5 text-[12px] text-primary hover:underline"
+                      className="mt-1.5 flex items-center gap-2.5 text-left text-[14px] hover:underline"
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Paperclip className="h-4 w-4 shrink-0" strokeWidth={1.7} />
                       {name}
                     </button>
                   );
@@ -1679,10 +1622,14 @@ export default function ExamPage() {
               </div>
             )}
 
-            <div className="space-y-3 pt-5 mt-2 border-t-2 border-primary/30">
-              <div className="flex items-center gap-2">
-                <h3 className="text-[15px] font-bold text-foreground">{hasAgent ? '📤 제출' : '📝 답안 작성'}</h3>
-                <span className="text-[11.5px] text-muted-foreground">
+            <div className="mt-7">
+              <ExamPolicyBanner questionType={question.type} customTexts={examCustomTexts} inWorkspace={question.tool_req === 'code_sandbox'} />
+            </div>
+
+            <div className="mt-7 space-y-3 border-t pt-6">
+              <div className="flex flex-wrap items-baseline gap-x-2.5">
+                <h3 className="text-[16px] font-semibold text-foreground">{hasAgent ? '제출' : '답안 작성'}</h3>
+                <span className="text-[13px] text-muted-foreground">
                   {hasAgent ? '만든 결과물을 고르고, 필요하면 메모를 남기세요' : '아래 항목을 채워 제출하세요'}
                 </span>
               </div>
@@ -1709,14 +1656,14 @@ export default function ExamPage() {
                   value={answers[question.id] || ''}
                   onChange={(e) => handleAnswerChange(question.id, e.target.value)}
                   placeholder="보기 중 정답을 입력하세요 (예: A, B, C, D)"
-                  className="min-h-[80px] text-[13px]"
+                  className="min-h-[80px] text-[15px]"
                 />
               ) : question.type === 'short_answer' ? (
                 <Input
                   value={answers[question.id] || ''}
                   onChange={(e) => handleAnswerChange(question.id, e.target.value)}
                   placeholder="답안을 입력하세요..."
-                  className="text-[13px]"
+                  className="h-12 text-[15px] md:text-[15px]"
                 />
               ) : (
                 <>
@@ -1735,7 +1682,7 @@ export default function ExamPage() {
                     placeholder={hasAgent
                       ? '메모 (선택) — 규격과 다르게 만든 점, AI 결과를 어떻게 검증했는지 적어 주세요'
                       : '답안을 작성하세요...'}
-                    className={cn(hasAgent ? 'min-h-[84px]' : 'min-h-[200px]', 'text-[13px]')}
+                    className={cn(hasAgent ? 'min-h-[84px]' : 'min-h-[200px]', 'text-[15px] leading-relaxed')}
                   />
                   <div className="space-y-2">
                     <input
@@ -1781,82 +1728,65 @@ export default function ExamPage() {
                         setAnswers(prev => ({ ...prev, [`__file_${question.id}`]: file.name }));
                       }}
                     />
-                    <Button variant="outline" size="sm" className="text-[12px]" onClick={() => document.getElementById(`file-upload-${question.id}`)?.click()}>
-                      <Upload className="h-3.5 w-3.5 mr-1" /> 파일 첨부 (PDF, PNG, XLSX, PY, IPYNB 등, 최대 10MB)
+                    <Button variant="outline" size="sm" onClick={() => document.getElementById(`file-upload-${question.id}`)?.click()}>
+                      <Upload strokeWidth={1.7} /> 파일 첨부 (PDF, PNG, XLSX, PY, IPYNB 등, 최대 10MB)
                     </Button>
                     {answers[`__file_${question.id}`] && (
-                      <p className="text-[11px] text-muted-foreground">📎 {answers[`__file_${question.id}`]}</p>
+                      <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><Paperclip className="h-3.5 w-3.5" /> {answers[`__file_${question.id}`]}</p>
                     )}
                   </div>
                 </>
               )}
             </div>
 
-            <div className="flex justify-between items-center pt-4">
-              {(() => {
-                const curPos = allowedIndices.indexOf(currentQ);
-                const prevIdx = curPos > 0 ? allowedIndices[curPos - 1] : null;
-                const nextIdx = curPos >= 0 && curPos < allowedIndices.length - 1 ? allowedIndices[curPos + 1] : null;
-                return (
-                  <>
-                    <Button variant="outline" disabled={prevIdx === null} onClick={() => prevIdx !== null && setCurrentQ(prevIdx)}>
-                      <ChevronLeft className="h-4 w-4 mr-1" /> 이전 문제
-                    </Button>
-                    {canShowSubmit ? (
-                      <Button variant="destructive" size="lg" className="gap-2 text-[14px] font-bold px-8" onClick={() => { setConfirmUnanswered(false); setSubmitOpen(true); }}>
-                        <SendHorizontal className="h-5 w-5" />
-                        ✅ 최종 제출하기
-                      </Button>
-                    ) : (
-                      <Button variant="outline" disabled={nextIdx === null} onClick={() => nextIdx !== null && setCurrentQ(nextIdx)}>
-                        다음 문제 <ChevronRight className="h-4 w-4 ml-1" />
-                      </Button>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
           </div>
         </div>
 
-        {/* 오른쪽 — AI 작업 공간(샌드박스 문항만). 경계선을 끌어 폭을 바꾼다(기억함).
-            감독 카메라는 왼쪽 문항 목록 아래에 작게 고정 — 채팅 칸 폭과 묶이지 않는다. */}
-        {hasAgent && sessionId && question?.id && (
-          <>
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="AI 작업 공간 폭 조절"
-              onMouseDown={startAgentResize}
-              className="w-1.5 shrink-0 cursor-col-resize bg-border/60 transition-colors hover:bg-primary/40 active:bg-primary/60"
-            />
-            <div className="flex min-h-0 shrink-0 flex-col bg-muted/20" style={{ width: agentWidth }}>
-              <ExamAgentPanel
-                sessionId={sessionId}
-                questionId={question.id}
-                questionLabel={`${currentQ + 1}번 문항`}
-                onFilesChange={(f) => setAgentFiles((prev) => ({ ...prev, [question.id]: f }))}
-              />
-            </div>
-          </>
+        {/* AI 작업 공간(샌드박스 문항만) — 나란히·띄우기·크게·내리기(AgentWorkspaceFrame).
+            이 상자 안에서만 움직이므로 상단 시계, 왼쪽 문항 목록·감독 카메라, 하단 제출은 가리지 않는다. */}
+        {sessionId && question?.id && questions.some((q) => q.tool_req === 'code_sandbox') && (
+          <ExamAgentPanel
+            active={hasAgent}
+            sessionId={sessionId}
+            questionId={question.id}
+            questionLabel={`${currentQ + 1}번 문항`}
+            onFilesChange={(f, qid) => setAgentFiles((prev) => ({ ...prev, [qid]: f }))}
+          />
         )}
+        </div>
 
       </div>
 
       {/* 하단 — 진행률 + 단계 완료 / 최종 제출 */}
-      <div className="flex h-14 shrink-0 items-center gap-4 border-t bg-card px-6">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">진행</span>
-        <div className="h-1.5 max-w-xs flex-1 overflow-hidden rounded-full bg-muted">
+      <div className="flex h-[70px] shrink-0 items-center gap-3.5 border-t bg-background px-7">
+        <span className="text-[14px]">답안 작성</span>
+        <div className="h-1 w-[115px] shrink-0 overflow-hidden rounded-full bg-border">
           <div
             className="h-full rounded-full bg-primary transition-all duration-500"
             style={{ width: `${questions.length ? Math.round((answeredSet.size / questions.length) * 100) : 0}%` }}
           />
         </div>
-        <span className="text-[12px] tabular-nums text-muted-foreground">{answeredSet.size}/{questions.length}</span>
-        <div className="ml-auto flex items-center gap-2">
+        <span className="text-[14px] font-medium">{answeredSet.size} / {questions.length}</span>
+        <div className="ml-auto flex items-center gap-3">
+          {(() => {
+            const curPos = allowedIndices.indexOf(currentQ);
+            const prevIdx = curPos > 0 ? allowedIndices[curPos - 1] : null;
+            const nextIdx = curPos >= 0 && curPos < allowedIndices.length - 1 ? allowedIndices[curPos + 1] : null;
+            return (
+              <>
+                <Button variant="outline" disabled={prevIdx === null} onClick={() => prevIdx !== null && setCurrentQ(prevIdx)}>
+                  <ChevronLeft strokeWidth={1.7} /> 이전 문제
+                </Button>
+                {nextIdx !== null && (
+                  <Button variant="outline" onClick={() => setCurrentQ(nextIdx)}>
+                    다음 문제 <ChevronRight strokeWidth={1.7} />
+                  </Button>
+                )}
+              </>
+            );
+          })()}
           {inPhase1 && (
             <Button
-              size="sm"
               disabled={phase1FsBlocked || phase1Completing}
               onClick={() => { setPhase1CompleteConfirm(false); setPhase1CompleteOpen(true); }}
               title="완료하면 1단계 답안은 수정할 수 없습니다"
@@ -1865,13 +1795,7 @@ export default function ExamPage() {
             </Button>
           )}
           {canShowSubmit && (
-            <Button
-              variant="destructive"
-              size="sm"
-              className="gap-1.5 font-semibold"
-              onClick={() => { setConfirmUnanswered(false); setSubmitOpen(true); }}
-            >
-              <SendHorizontal className="h-4 w-4" />
+            <Button onClick={() => { setConfirmUnanswered(false); setSubmitOpen(true); }}>
               최종 제출
             </Button>
           )}
@@ -1999,7 +1923,6 @@ export default function ExamPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setSubmitOpen(false)}>취소</Button>
             <Button
-              variant="destructive"
               onClick={() => handleSubmit('manual')}
               disabled={isSubmitting || ((isPhasedExam ? workTypeUnansweredIndexes : unansweredIndexes).length > 0 && !confirmUnanswered)}
             >

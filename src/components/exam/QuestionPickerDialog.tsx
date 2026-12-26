@@ -323,7 +323,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
         {/* 세트 일괄 선택 */}
         {setsWithQuestions.length > 0 && (
           <div className="border rounded-md p-2 bg-info-bg/30 max-h-[18vh] overflow-auto shrink-0">
-            <p className="text-[10px] text-muted-foreground mb-1.5">📦 세트 일괄 선택 — 체크 시 소속 문항이 한꺼번에 추가/해제됩니다</p>
+            <p className="text-[10px] text-muted-foreground mb-1.5">세트 일괄 선택 — 체크 시 소속 문항이 한꺼번에 추가/해제됩니다</p>
             <div className="grid grid-cols-1 gap-1.5">
               {setsWithQuestions.map(s => {
                 const setQs = questionsBySetId[s.id] || [];
@@ -367,7 +367,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
         {/* Sortable selected questions */}
         {orderedIds.length > 0 && (
           <div className="border rounded-md p-2 bg-muted/30 max-h-[12vh] overflow-auto shrink-0">
-            <p className="text-[10px] text-muted-foreground mb-1.5">📌 드래그하여 문제 순서를 변경하세요</p>
+            <p className="text-[10px] text-muted-foreground mb-1.5">드래그하여 문제 순서를 변경하세요</p>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
               <SortableContext items={orderedIds} strategy={verticalListSortingStrategy}>
                 <div className="space-y-1">
@@ -419,7 +419,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
           return (
             <div className="border rounded-md p-2 bg-background max-h-[16vh] overflow-auto shrink-0">
               <p className="text-[10px] text-muted-foreground mb-1.5">
-                👁 응시 화면 미리보기 — 세트 {setCount}개 · 독립문항 {standaloneCount}개 (총 {blocks.length}블록)
+                응시 화면 미리보기 — 세트 {setCount}개 · 독립문항 {standaloneCount}개 (총 {blocks.length}블록)
               </p>
               <div className="space-y-1.5">
                 {blocks.map((b, bIdx) => {

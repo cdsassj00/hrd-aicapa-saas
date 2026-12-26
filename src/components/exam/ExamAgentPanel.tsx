@@ -9,11 +9,12 @@
 //   · 라이트 톤 — 시험 화면과 한 몸처럼. AI 답은 본문처럼, 응시자 메시지만 말풍선.
 //   · 샌드박스는 응시자가 [작업 공간 열기]를 눌러야 시작한다(문항마다 비용이 든다).
 //   · 샌드박스가 죽으면(수명 만료) 다시 시작 버튼을 내보낸다.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Bot, Loader2, Play, RefreshCw } from 'lucide-react';
+import { Loader2, Play, RefreshCw } from 'lucide-react';
+import AgentWorkspaceFrame from './AgentWorkspaceFrame';
 import AgentChatView, { type ChatMsg, type WorkFile } from './AgentChatView';
 import { ArtifactPreviewDialog, base64ToBytes, downloadBytes, usePreview } from './ArtifactPreview';
 import { taskFilesNotice } from '../../../supabase/functions/_shared/taskFiles';
@@ -35,8 +36,24 @@ interface Props {
   /** 문항이 바뀌면 작업 공간도 바뀐다 */
   questionLabel?: string;
   /** 작업 폴더가 바뀔 때마다 알린다 — 답안 칸이 제출할 결과물 목록을 그린다 */
-  onFilesChange?: (files: SandboxFile[]) => void;
+  onFilesChange?: (files: SandboxFile[], questionId: string) => void;
+  /** 작업 공간을 쓰지 않는 문항에 있으면 false — 화면에서만 감추고 대화는 남겨 둔다 */
+  active?: boolean;
 }
+
+/** 문항 하나의 작업 상태 */
+interface Work {
+  agentId: string | null;
+  starting: boolean;
+  expired: boolean;
+  msgs: Msg[];
+  input: string;
+  busy: boolean;
+  files: SandboxFile[];
+  turnsLeft: number | null;
+  uploading: boolean;
+}
+const EMPTY: Work = { agentId: null, starting: false, expired: false, msgs: [], input: '', busy: false, files: [], turnsLeft: null, uploading: false };
 
 function greeting(taskFiles: number, shared = false): Msg {
   const notice = taskFilesNotice(taskFiles);
@@ -50,36 +67,28 @@ function greeting(taskFiles: number, shared = false): Msg {
   };
 }
 
-export default function ExamAgentPanel({ sessionId, questionId, questionLabel, onFilesChange }: Props) {
+export default function ExamAgentPanel({ sessionId, questionId, questionLabel, onFilesChange, active = true }: Props) {
   const { toast } = useToast();
-  const [agentId, setAgentId] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  const [expired, setExpired] = useState(false);
+  // 문항마다 따로 둔다. 문항을 옮겨도 대화가 남고, AI가 답하는 사이 옮겨도 그 답은 물어본 문항에 붙는다.
+  const [works, setWorks] = useState<Record<string, Work>>({});
+  const { agentId, starting, expired, msgs, input, busy, files, turnsLeft, uploading } = works[questionId] ?? EMPTY;
+  const patch = useCallback((change: Partial<Work> | ((w: Work) => Partial<Work>)) => {
+    setWorks((all) => {
+      const w = all[questionId] ?? EMPTY;
+      return { ...all, [questionId]: { ...w, ...(typeof change === 'function' ? change(w) : change) } };
+    });
+  }, [questionId]);
+  const say = useCallback((m: Msg) => patch((w) => ({ msgs: [...w.msgs, m] })), [patch]);
 
-  const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [input, setInput] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [files, setFilesState] = useState<SandboxFile[]>([]);
   const filesCb = useRef(onFilesChange);
   filesCb.current = onFilesChange;
   const setFiles = useCallback((f: SandboxFile[]) => {
-    setFilesState(f);
-    filesCb.current?.(f);
-  }, []);
-  const [turnsLeft, setTurnsLeft] = useState<number | null>(null);
-  const [uploading, setUploading] = useState(false);
+    patch({ files: f });
+    filesCb.current?.(f, questionId);
+  }, [patch, questionId]);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const preview = usePreview();
   const fileRef = useRef<HTMLInputElement>(null);
-
-  // 문항이 바뀌면 이 문항의 작업 공간으로 갈아탄다.
-  useEffect(() => {
-    setAgentId(null);
-    setMsgs([]);
-    setFiles([]);
-    setTurnsLeft(null);
-    setExpired(false);
-  }, [questionId, setFiles]);
 
   const call = useCallback(
     async (body: Record<string, unknown>) => {
@@ -95,25 +104,27 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
           if (res) {
             const parsed = await res.clone().json().catch(() => null);
             detail = parsed?.error ?? '';
-            if (parsed?.expired) setExpired(true);
+            if (parsed?.expired) patch({ expired: true });
           }
         } catch { /* 본문이 없으면 메시지만 쓴다 */ }
         throw new Error(detail || error.message);
       }
-      if (data?.expired) setExpired(true);
+      if (data?.expired) patch({ expired: true });
       if (data?.error) throw new Error(data.error);
       return data as Record<string, unknown>;
     },
-    [sessionId, questionId],
+    [sessionId, questionId, patch],
   );
 
   const start = useCallback(async () => {
-    setStarting(true);
+    patch({ starting: true });
     try {
       const data = await call({ action: 'start' });
-      setAgentId(String(data.agent_id));
-      setExpired(false);
-      setMsgs((m) => (m.length ? m : [greeting(Number(data.task_files ?? 0), !!data.shared)]));
+      patch((w) => ({
+        agentId: String(data.agent_id),
+        expired: false,
+        msgs: w.msgs.length ? w.msgs : [greeting(Number(data.task_files ?? 0), !!data.shared)],
+      }));
       const f = await call({ action: 'files' }).catch(() => null);
       if (f?.files) setFiles(f.files as SandboxFile[]);
     } catch (e) {
@@ -123,28 +134,26 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         variant: 'destructive',
       });
     } finally {
-      setStarting(false);
+      patch({ starting: false });
     }
-  }, [call, setFiles, toast]);
+  }, [call, patch, setFiles, toast]);
 
   const send = useCallback(async () => {
     const text = input.trim();
     if (!text || busy || !agentId) return;
-    setInput('');
-    setMsgs((m) => [...m, { role: 'user', text }]);
-    setBusy(true);
+    patch((w) => ({ input: '', busy: true, msgs: [...w.msgs, { role: 'user', text }] }));
     try {
       const data = await call({ action: 'chat', message: text });
-      setMsgs((m) => [...m, { role: 'assistant', text: String(data.reply ?? '') }]);
+      say({ role: 'assistant', text: String(data.reply ?? '') });
       if (Array.isArray(data.files)) setFiles(data.files as SandboxFile[]);
-      if (typeof data.turns_left === 'number') setTurnsLeft(data.turns_left);
+      if (typeof data.turns_left === 'number') patch({ turnsLeft: data.turns_left });
     } catch (e) {
       const msg = e instanceof Error ? e.message : '요청이 실패했습니다.';
-      setMsgs((m) => [...m, { role: 'assistant', text: `[오류] ${msg}` }]);
+      say({ role: 'assistant', text: `[오류] ${msg}` });
     } finally {
-      setBusy(false);
+      patch({ busy: false });
     }
-  }, [agentId, busy, call, input, setFiles]);
+  }, [agentId, busy, call, input, patch, say, setFiles]);
 
   // 만든 산출물(차트·HTML·표)을 시험 화면 안에서 바로 본다 — 제출 전에 결과를 확인하는 것도 실무 역량이다.
   const openPreview = useCallback(
@@ -189,7 +198,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         toast({ title: '파일이 너무 큽니다', description: '10MB 이하만 올릴 수 있습니다.', variant: 'destructive' });
         return;
       }
-      setUploading(true);
+      patch({ uploading: true });
       try {
         const buf = new Uint8Array(await file.arrayBuffer());
         // btoa 는 문자열만 받는다. 큰 파일에서 스택이 터지지 않게 끊어서 만든다.
@@ -199,7 +208,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         }
         const data = await call({ action: 'upload', name: file.name, content_base64: btoa(bin) });
         if (Array.isArray(data.files)) setFiles(data.files as SandboxFile[]);
-        setMsgs((m) => [...m, { role: 'assistant', text: `${data.path} 를 작업 폴더에 올렸습니다.` }]);
+        say({ role: 'assistant', text: `${data.path} 를 작업 폴더에 올렸습니다.` });
       } catch (e) {
         toast({
           title: '업로드 실패',
@@ -207,27 +216,26 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
           variant: 'destructive',
         });
       } finally {
-        setUploading(false);
+        patch({ uploading: false });
       }
     },
-    [call, setFiles, toast],
+    [call, patch, say, setFiles, toast],
   );
+
+  if (!active) return null;
 
   const hasUserMsg = msgs.some((m) => m.role === 'user');
 
   const intro = (
     <>
       {!agentId && !starting && (
-        <div className="mx-auto max-w-sm rounded-2xl border bg-card p-5 text-center shadow-sm">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500">
-            <Bot className="h-5 w-5 text-white" />
-          </div>
-          <p className="text-[14px] font-semibold">이 문항은 AI와 함께 풉니다</p>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+        <div className="rounded-[9px] border bg-background p-5">
+          <p className="text-[15px] font-semibold">이 문항은 AI와 함께 풉니다</p>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
             작업 공간을 열면 AI가 과제 자료를 읽고, 코드를 실행하고, 결과 파일을 만듭니다.
           </p>
-          <Button onClick={() => void start()} className="mt-4 w-full gap-2">
-            <Play className="h-4 w-4" /> 작업 공간 열기
+          <Button onClick={() => void start()} className="mt-4 w-full">
+            <Play strokeWidth={1.7} /> 작업 공간 열기
           </Button>
         </div>
       )}
@@ -237,9 +245,9 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         </div>
       )}
       {expired && agentId && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-800">
+        <div role="alert" className="rounded-[9px] border border-warning/40 bg-background p-4 text-[13.5px] text-warning">
           샌드박스 수명이 끝났습니다. 대화 기록은 남아 있고 작업 폴더는 비워집니다.
-          <Button onClick={() => void start()} size="sm" variant="secondary" className="mt-2 w-full gap-2">
+          <Button onClick={() => void start()} size="sm" variant="outline" className="mt-3 w-full gap-2 text-foreground">
             <RefreshCw className="h-3.5 w-3.5" /> 다시 열기
           </Button>
         </div>
@@ -261,7 +269,11 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
           e.target.value = '';
         }}
       />
+      <AgentWorkspaceFrame questionId={questionId} busy={busy || starting} replies={msgs.filter((m) => m.role === 'assistant').length}>
+      {({ actions, headerProps }) => (
       <AgentChatView
+        actions={actions}
+        headerProps={headerProps}
         status={
           (questionLabel ? `${questionLabel} · ` : '') +
           (expired ? '샌드박스 만료' : agentId ? '샌드박스 연결됨' : '준비 중') +
@@ -279,14 +291,16 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         downloading={downloading}
         onPreview={(path) => void openPreview(path)}
         input={input}
-        onInputChange={setInput}
+        onInputChange={(v) => patch({ input: v })}
         onSend={() => void send()}
         inputDisabled={!agentId || busy}
         placeholder={agentId ? 'AI에게 지시할 내용을 입력하세요' : '작업 공간을 먼저 열어 주세요'}
         onUpload={() => fileRef.current?.click()}
         uploading={uploading}
-        footnote="Enter 보내기 · Shift+Enter 줄바꿈 · 대화와 실행 과정은 모두 기록되어 채점에 반영됩니다"
+        footnote="Shift+Enter 줄바꿈"
       />
+      )}
+      </AgentWorkspaceFrame>
     </>
   );
 }

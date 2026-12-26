@@ -31,9 +31,9 @@ const statusLabels: Record<ExamStatus, string> = { draft: '초안', open: '접�
 const regModeLabels: Record<string, string> = { open: '공개', invite_only: '초대전용', hybrid: '혼합' };
 
 const categoryColors: Record<string, string> = {
-  '생성형AI활용': 'bg-grade-green-bg text-grade-green border-grade-green/20',
-  '데이터분석': 'bg-grade-blue-bg text-grade-blue border-grade-blue/20',
-  '서비스구현': 'bg-grade-black-bg text-grade-black border-grade-black/20',
+  '생성형AI활용': '',
+  '데이터분석': '',
+  '서비스구현': '',
 };
 
 const difficultyLabels: Record<string, string> = { easy: '하', medium: '중', hard: '상' };
@@ -260,7 +260,7 @@ export default function ExamManagePage() {
               <TableRow key={exam.id}>
                 <TableCell className="text-[12px] font-medium">
                   {exam.title}
-                  {exam.is_test_mode && <Badge className="ml-2 text-[9px] bg-amber-500/15 text-amber-600 border-amber-500/20 border">테스트</Badge>}
+                  {exam.is_test_mode && <Badge className="ml-2 text-[9px] border border-border bg-transparent text-muted-foreground">테스트</Badge>}
                 </TableCell>
                 <TableCell><GradeBadge grade={exam.grade} /></TableCell>
                 {/* exam_date 는 NULL 허용(일정 미정 회차) — new Date(null) 은 1970-01-01 로 찍힌다 */}
@@ -339,7 +339,7 @@ export default function ExamManagePage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 text-amber-600"
+                      className="h-7 w-7"
                       title="채점자료(정답지 + 슬롯 규격) 다운로드"
                       onClick={async () => {
                         try {
@@ -426,7 +426,7 @@ export default function ExamManagePage() {
               <Textarea value={editExam.instructions || ''} onChange={e => setEditExam((p: any) => ({ ...p, instructions: e.target.value }))} className="text-[12px] min-h-[120px]" placeholder="유의사항을 입력하거나 AI로 정리 버튼을 눌러주세요" />
             </div>
             <div className="space-y-2">
-              <div className="flex items-center gap-2 p-3 rounded-md border bg-amber-50 dark:bg-amber-950/20">
+              <div className="flex items-center gap-2 p-3 rounded-md border bg-muted">
                 <Checkbox
                   id="testMode"
                   checked={editExam.is_test_mode || false}
@@ -455,7 +455,7 @@ export default function ExamManagePage() {
                   onCheckedChange={(v) => setEditExam((p: any) => ({ ...p, skip_waiting_checks: !!v }))}
                 />
                 <Label htmlFor="skipWaitingChecks" className="text-[12px] cursor-pointer">
-                  <span className="font-medium text-destructive">⚡ 환경점검 생략</span>
+                  <span className="font-medium text-destructive">환경점검 생략</span>
                   <span className="text-muted-foreground ml-1">— 웹캠·마이크·화면공유·신분증 검사를 건너뜀 (트래픽 긴급 대응용)</span>
                 </Label>
               </div>
@@ -466,7 +466,7 @@ export default function ExamManagePage() {
                   onCheckedChange={(v) => setEditExam((p: any) => ({ ...p, skip_face_match: !!v }))}
                 />
                 <Label htmlFor="skipFaceMatch" className="text-[12px] cursor-pointer">
-                  <span className="font-medium">👤 얼굴 매칭 생략</span>
+                  <span className="font-medium">얼굴 매칭 생략</span>
                   <span className="text-muted-foreground ml-1">— 신분증 업로드만으로 본인 확인 통과. 환경점검 얼굴 촬영·시험 중 AI 얼굴 감지 모두 비활성화</span>
                 </Label>
               </div>
@@ -488,7 +488,7 @@ export default function ExamManagePage() {
                   onCheckedChange={(v) => setEditExam((p: any) => ({ ...p, block_late_entry: !!v }))}
                 />
                 <Label htmlFor="blockLateEntry" className="text-[12px] cursor-pointer">
-                  <span className="font-medium">⛔ 늦은 입실 차단</span>
+                  <span className="font-medium">늦은 입실 차단</span>
                   <span className="text-muted-foreground ml-1">— 평가 시작 시각 이후로 입실 불가 (지각자 응시 X)</span>
                 </Label>
               </div>
@@ -500,7 +500,7 @@ export default function ExamManagePage() {
                     onCheckedChange={(v) => setEditExam((p: any) => ({ ...p, onsite_mode: !!v }))}
                   />
                   <Label htmlFor="onsiteMode" className="text-[12px] cursor-pointer">
-                    <span className="font-medium">🏢 현장(오프라인) 시험</span>
+                    <span className="font-medium">현장(오프라인) 시험</span>
                     <span className="text-muted-foreground ml-1">— 시험장에서 감독관이 신분증 확인 후 입실 코드 배부. 웹캠·화면 녹화·신분증 촬영·얼굴 대조·이메일 인증을 하지 않음</span>
                   </Label>
                 </div>
@@ -520,7 +520,7 @@ export default function ExamManagePage() {
                     onCheckedChange={(v) => setEditExam((p: any) => ({ ...p, seb_required: !!v }))}
                   />
                   <Label htmlFor="sebRequired" className="text-[12px] cursor-pointer">
-                    <span className="font-medium">🔒 Safe Exam Browser 필수</span>
+                    <span className="font-medium">Safe Exam Browser 필수</span>
                     <span className="text-muted-foreground ml-1">— 잠금 브라우저(SEB)에서만 문제를 받을 수 있음. 다른 프로그램·사이트 차단, 이 서비스 도메인만 허용</span>
                   </Label>
                 </div>
@@ -551,7 +551,7 @@ export default function ExamManagePage() {
                     onCheckedChange={(v) => setEditExam((p: any) => ({ ...p, phased_enabled: !!v, phase1_minutes: p.phase1_minutes ?? 10 }))}
                   />
                   <Label htmlFor="phasedEnabled" className="text-[12px] cursor-pointer">
-                    <span className="font-medium">🧩 2단계 시험</span>
+                    <span className="font-medium">2단계 시험</span>
                     <span className="text-muted-foreground ml-1">— 1단계(독립 문항) → 2단계(세트 문항) 순차 진행</span>
                   </Label>
                 </div>

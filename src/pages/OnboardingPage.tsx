@@ -204,7 +204,7 @@ export default function OnboardingPage() {
         // ── 일반 가입자: 승인 대기. 자가 조직 생성은 불가(도입문의→승인) ──
         <>
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">가입이 완료되었습니다 🎉</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">가입이 완료되었습니다</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               계정은 만들어졌지만, 아직 연결된 조직(워크스페이스)이 없습니다.
               시스템 이용은 <b>담당자 승인</b>을 거쳐 열립니다.

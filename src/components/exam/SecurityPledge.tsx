@@ -56,7 +56,7 @@ export default function SecurityPledge({ agreed, onAgree, customTexts }: Securit
         <div className="pt-2 border-t">
           <p className={`text-[11px] font-medium ${allChecked ? 'text-success' : 'text-muted-foreground'}`}>
             {allChecked
-              ? '✅ 모든 보안 서약 항목에 동의하셨습니다.'
+              ? '모든 보안 서약 항목에 동의하셨습니다.'
               : `${checkedItems.filter(Boolean).length}/${cheatingExamples.length}개 항목 확인됨`}
           </p>
         </div>

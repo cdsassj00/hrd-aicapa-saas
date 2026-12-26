@@ -43,7 +43,7 @@ const QUESTIONS = [
   },
   {
     id: 'dq4', type: 'work_based', max_score: 50, category: 'analysis', difficulty: 'hard', tool_req: 'code_sandbox',
-    content: '주문 데이터를 AI 작업 공간에서 정제·집계해 결과 파일을 제출하세요.\n\n### 상황\n당신은 이커머스 회사의 데이터 담당자입니다. 첨부된 **2분기 주문 데이터(320행)** 는 통화기호·결측이 섞여 있어 그대로는 계산할 수 없습니다.\n\n### 과제\n오른쪽 **AI 작업 공간**에서 AI에게 데이터를 정제·집계시켜 아래 3가지를 산출하고, 결과물을 [제출] 칸에서 고르세요.\n\n1. `완료` 주문만 대상으로 카테고리별 매출 합계 · 평균 배송일\n2. 매출 1위 카테고리와 가장 빠른 배송 카테고리\n3. 재구매(2회 이상) 고객 비율 — 산출 기준을 리포트에 명시\n\n> 파이썬을 몰라도 됩니다. AI에게 **무엇을·왜** 시키는지가 평가 대상입니다.',
+    content: '주문 데이터를 AI 작업 공간에서 정제·집계해 결과 파일을 제출하세요.\n\n### 상황\n당신은 이커머스 회사의 데이터 담당자입니다. 첨부된 **2분기 주문 데이터(320행)** 는 통화기호·결측이 섞여 있어 그대로는 계산할 수 없습니다.\n\n### 과제\n**AI 작업 공간**에서 AI에게 데이터를 정제·집계시켜 아래 3가지를 산출하고, 결과물을 [제출] 칸에서 고르세요.\n\n1. `완료` 주문만 대상으로 카테고리별 매출 합계 · 평균 배송일\n2. 매출 1위 카테고리와 가장 빠른 배송 카테고리\n3. 재구매(2회 이상) 고객 비율 — 산출 기준을 리포트에 명시\n\n> 파이썬을 몰라도 됩니다. AI에게 **무엇을·왜** 시키는지가 평가 대상입니다.',
   },
 ];
 
@@ -110,7 +110,8 @@ const LINKS = [
   ['dq1', 'dcL'], ['dq2', 'dcE'], ['dq3', 'dcB'], ['dq4', 'dcA'], ['dq4', 'dcC'], ['dq4', 'dcD'], ['dq4', 'dcE'], ['dq4', 'dcF'], ['dq5', 'dcE'],
 ].map(([question_id, competency_id]) => ({ question_id, competency_id, weight: 1 }));
 
-const NAMES = ['김서연', '이도윤', '박지후', '최하은', '정민준', '강서준', '조예린', '윤지아', '장하준', '임수아', '한도현', '오지민', '서유나', '신우진', '권나윤', '황시우', '안채원', '송태윤'];
+// 실제 사람처럼 보이지 않게 가명 대신 기호를 쓴다(소개 자료·화면 촬영에도 쓰인다)
+const NAMES = Array.from('ABCDEFGHIJKLMNOPQR', (c) => `지원자 ${c}`);
 const DEPTS = ['경영학과', '컴퓨터공학과', '간호학과', '사회복지학과', '디자인학과', '교육학과'];
 
 function seedTables(mode: 'applicant' | 'admin'): Tables {
@@ -128,7 +129,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
       status: 'open', exam_date: iso(-30), duration_minutes: 60, pass_score: 70, is_test_mode: false, onsite_mode: false,
       phased_enabled: false, use_absolute_end: false, proctoring: true, require_identity: false, skip_face_match: true,
       custom_texts: {}, alert_event_types: ['tab_switch', 'face_missing', 'multiple_faces'], registration_mode: 'invite_only',
-      entry_start_minutes: 30, created_at: iso(-60 * 24 * 3),
+      entry_start_minutes: 30, created_at: iso(-60 * 24 * 30),
     }],
     questions: QS.map((q, i) => ({ ...q, org_id: ORG_ID, points: q.max_score, status: 'approved', tags: [], attachments: [], set_id: null, created_at: iso(-60 * 24 * 10 + i) })),
     exam_questions: QS.map((q, i) => ({ id: `eq${i}`, org_id: ORG_ID, exam_id: EXAM_ID, question_id: q.id, order_num: i + 1, points_override: null })),
@@ -154,7 +155,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
   };
 
   // 응시자 18명 — 채점 완료 13 · 채점 대기 2 · 응시 중 3
-  // 감독관이 플래그한 응시 — 정민준(4, 채점 완료) · 안채원(16, 응시 중 · 복수 인원 감지). 모니터링 요약의 '이상징후 세션'에 잡힌다
+  // 감독관이 플래그한 응시 — 지원자 E(4, 채점 완료) · 지원자 Q(16, 응시 중 · 복수 인원 감지). 모니터링 요약의 '이상징후 세션'에 잡힌다
   const FLAGGED = [4, 16];
   NAMES.forEach((_, i) => {
     const id = `ds${i}`;
@@ -166,7 +167,8 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
       id, exam_id: EXAM_ID, org_id: ORG_ID, applicant_id: `du${i}`,
       status: inProgress ? 'in_progress' : graded ? (score! >= 70 ? 'passed' : 'failed') : 'submitted',
       score_total: score, start_time: iso(-55 + i), submit_time: inProgress ? null : iso(-10 + i - 18),
-      submit_reason: inProgress ? null : 'manual', is_flagged: FLAGGED.includes(i), grade_level_id: null, created_at: iso(-60),
+      submit_reason: inProgress ? null : 'manual', is_flagged: FLAGGED.includes(i), grade_level_id: null,
+      created_at: iso(-60 - 60 * 24 * Math.floor((17 - i) * 1.4)), // 응시 신청은 시험 전 3주 남짓에 걸쳐 들어온다
     });
     if (!inProgress) {
       QS.forEach((q, k) => {
@@ -186,10 +188,10 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
     if (!inProgress) t.exam_agent_artifacts.push({ id: `dar${i}`, org_id: ORG_ID, agent_id: `dag${i}`, sandbox_path: '/home/user/work/category_stats.csv', submitted: true });
   });
   // 초대 명단 — 응시한 18명 + 아직 접속하지 않은 2명 (감독 화면 '초대 인원 · 접속 현황', 수강생 관리)
-  [...NAMES, '문하린', '배준서'].forEach((name, i) => t.exam_invitations.push({
+  [...NAMES, '지원자 S', '지원자 T'].forEach((name, i) => t.exam_invitations.push({
     id: `dinv${i}`, exam_id: EXAM_ID, org_id: ORG_ID, email: `du${i}@demo.ai-hrd.com`, name,
     session_id: i < NAMES.length ? `ds${i}` : null, code_hash: `demo-${i}`,
-    sent_at: iso(-60 * 24 * 2), accepted_at: i < NAMES.length ? iso(-60 * 24) : null, created_at: iso(-60 * 24 * 2),
+    sent_at: iso(-60 * 24 * 28), accepted_at: i < NAMES.length ? iso(-60 * 24 * 27) : null, created_at: iso(-60 * 24 * 28),
   }));
   const events = ['tab_switch', 'face_missing', 'tab_switch', 'multiple_faces', 'tab_switch'];
   events.forEach((e, i) => t.monitoring_events.push({ id: `dme${i}`, session_id: `ds${[4, 4, 9, 16, 2][i]}`, org_id: ORG_ID, event_type: e, detected_at: iso(-40 + i * 6), created_at: iso(-40 + i * 6), details: {}, question_number: [2, 2, 1, 3, 2][i] }));
@@ -272,7 +274,7 @@ const rpc: Record<string, RpcHandler> = {
 /** AI 작업 공간(exam-agent) 흉내 — 대화만 실제 체험 엔드포인트(demo-chat, 3턴 제한)를 부른다 */
 function agentEmulator(realInvoke: (name: string, o: any) => Promise<any>): FnHandler {
   const W = '/home/user/work';
-  const files = [{ path: `${W}/orders_2026Q2.csv`, name: 'orders_2026Q2.csv', bytes: 24576, isDir: false, task_material: true }];
+  const files = [{ path: `${W}/orders_2026Q2.csv`, name: 'orders_2026Q2.csv', bytes: new TextEncoder().encode(TASK_CSV).length, isDir: false, task_material: true }];
   const submitted = new Set<string>();
   const history: { role: 'user' | 'assistant'; content: string }[] = [];
   const enc = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));

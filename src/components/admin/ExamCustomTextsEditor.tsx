@@ -131,7 +131,7 @@ export default function ExamCustomTextsEditor({ open, onOpenChange, value, onCha
           {/* 정책 배너 */}
           <TabsContent value="banner" className="space-y-4 mt-3">
             <div className="space-y-3 p-3 rounded-md border border-destructive/20 bg-destructive/5">
-              <p className="text-[11px] font-semibold text-destructive">🔒 제한 모드 (객관식/단답형/서술형)</p>
+              <p className="text-[11px] font-semibold text-destructive">제한 모드 (객관식/단답형/서술형)</p>
               <div className="space-y-1">
                 <Label className="text-[11px]">배너 제목</Label>
                 <Input
@@ -150,7 +150,7 @@ export default function ExamCustomTextsEditor({ open, onOpenChange, value, onCha
               </div>
             </div>
             <div className="space-y-3 p-3 rounded-md border border-success/20 bg-success/5">
-              <p className="text-[11px] font-semibold text-success">✅ 허용 모드 (작업형)</p>
+              <p className="text-[11px] font-semibold text-success">허용 모드 (작업형)</p>
               <div className="space-y-1">
                 <Label className="text-[11px]">배너 제목</Label>
                 <Input

@@ -394,9 +394,9 @@ export default function WaitingRoom() {
 
       {/* Entry time restriction banner */}
       {timeStatus === 'too_early' && (
-        <Card className="border-amber-500/30 bg-amber-500/5">
+        <Card className="border-warning/30 bg-warning/5">
           <CardContent className="p-4 flex items-center gap-3">
-            <Clock className="h-5 w-5 text-amber-600 shrink-0" />
+            <Clock className="h-5 w-5 text-warning shrink-0" />
             <div className="flex-1">
               <p className="text-[13px] font-medium">아직 입실 시간이 아닙니다</p>
               <p className="text-[11px] text-muted-foreground">
@@ -404,7 +404,7 @@ export default function WaitingRoom() {
               </p>
             </div>
             <div className="text-right">
-              <p className="text-[18px] font-mono font-bold text-amber-600">{countdown}</p>
+              <p className="text-[18px] font-mono font-bold text-warning">{countdown}</p>
               <p className="text-[10px] text-muted-foreground">입실까지 남은 시간</p>
             </div>
           </CardContent>
@@ -435,8 +435,8 @@ export default function WaitingRoom() {
             {onsite ? (
               <OnsiteCodeCard sessionId={sessionId!} verified={onsiteVerified} onVerified={() => setOnsiteVerified(true)} />
             ) : skipChecks ? (
-              <div className="p-4 rounded-md border border-primary/30 bg-primary/5 text-center">
-                <CheckCircle2 className="h-5 w-5 text-primary mx-auto mb-2" />
+              <div className="p-4 rounded-md border bg-muted text-center">
+                <CheckCircle2 className="h-5 w-5 text-success mx-auto mb-2" />
                 <p className="text-[13px] font-medium">환경 점검이 면제되었습니다</p>
                 <p className="text-[11px] text-muted-foreground">관리자 설정에 의해 웹캠·마이크·화면공유·신분증 검사가 생략됩니다</p>
               </div>
@@ -504,7 +504,7 @@ export default function WaitingRoom() {
 
 
           {/* Instructions */}
-          <Card className="bg-muted/50 border-dashed">
+          <Card className="bg-muted">
             <CardContent className="p-4">
               <h3 className="mb-2">유의사항</h3>
               <ul className="text-[12px] text-muted-foreground space-y-1 list-disc list-inside">
@@ -523,8 +523,8 @@ export default function WaitingRoom() {
           <SecurityPledge agreed={checks.pledge} onAgree={(v) => setChecks(p => ({ ...p, pledge: v }))} customTexts={exam.custom_texts as ExamCustomTexts | null} />
 
           {countdown && timeStatus === 'ok' && (
-            <div className="text-center py-3 px-4 rounded-lg bg-primary/5 border border-primary/20">
-              <p className="text-[20px] font-mono font-bold text-primary">{countdown}</p>
+            <div className="text-center py-3 px-4 rounded-lg bg-muted border">
+              <p className="text-[24px] font-semibold tabular-nums">{countdown}</p>
               <p className="text-[11px] text-muted-foreground mt-1">모든 준비가 완료되면 평가 시작 시간에 자동으로 입장합니다</p>
             </div>
           )}
@@ -549,9 +549,9 @@ function CheckItem({ icon, title, desc, checked, checking, onCheck }: {
           <p className="text-[11px] text-muted-foreground">{desc}</p>
         </div>
       </div>
-      <Button variant={checked ? 'default' : 'outline'} size="sm" className="text-[12px]" onClick={onCheck} disabled={checked || checking}>
+      <Button variant="outline" size="sm" className="text-[12px]" onClick={onCheck} disabled={checked || checking}>
         {checking ? <><Loader2 className="h-3 w-3 mr-1 animate-spin" />확인 중...</> :
-         checked ? <><CheckCircle2 className="h-3 w-3 mr-1" />확인됨</> : '확인하기'}
+         checked ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1 text-success" />확인됨</> : '확인하기'}
       </Button>
     </div>
   );

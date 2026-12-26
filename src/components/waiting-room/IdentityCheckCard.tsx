@@ -534,11 +534,11 @@ export default function IdentityCheckCard({ sessionId, verified, onVerified, ski
                 const guide = FAILURE_GUIDES[code] ?? FAILURE_GUIDES.LOW_QUALITY;
                 const isMismatch = code === 'MISMATCH';
                 return (
-                  <div className={`p-3 rounded-md border ${isMismatch ? 'border-destructive/40 bg-destructive/5' : 'border-yellow-500/40 bg-yellow-500/5'}`}>
+                  <div className={`p-3 rounded-md border ${isMismatch ? 'border-destructive/40 bg-destructive/5' : 'border-warning/40 bg-warning/5'}`}>
                     <div className="flex items-start gap-2">
                       {isMismatch
                         ? <XCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-                        : <AlertTriangle className="h-4 w-4 text-yellow-600 shrink-0 mt-0.5" />}
+                        : <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />}
                       <div className="flex-1 space-y-1.5">
                         <div>
                           <p className="text-[12px] font-medium">{guide.title}</p>

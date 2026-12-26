@@ -3,6 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- 휴대폰에서도 PC 배치를 그대로 축소해 전체를 보여 준다(손가락으로 확대 가능).
+         응시·관리·리포트 화면을 휴대폰용으로 다시 배열하지 않는다. PC 브라우저는 이 값을 무시한다.
+         글자를 입력하는 가입·로그인·초대 화면만 휴대폰 폭을 그대로 쓴다. 앱 안 이동은 useViewportFit 이 다시 부른다. -->
+    <script>
+      window.__fitViewport = function (path) {
+        var form = /^\/(login|auth|reset-password|onboarding|invite)(\/|$)/.test(path);
+        document.querySelector('meta[name=viewport]').setAttribute('content', form ? 'width=device-width, initial-scale=1' : 'width=1280');
+      };
+      window.__fitViewport(location.pathname);
+    </script>
     <title>AI-HRD — AI 활용 역량평가</title>
     <meta name="description" content="AI 활용 역량평가 플랫폼 AI-HRD — 생성형 AI로 실제 업무를 해내는지 작업형 과제로 검증합니다. 응시·감독·채점·역량 리포트까지 한 곳에서.">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />

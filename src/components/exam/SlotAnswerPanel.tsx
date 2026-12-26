@@ -99,12 +99,12 @@ export default function SlotAnswerPanel({ questionId, sessionId, slots, values, 
         return (
           <div key={slot.id} className={cn(
             "rounded-lg border p-4 space-y-2.5",
-            isFilled ? "border-success/40 bg-success/5" : "bg-card",
+            "bg-card",
           )}>
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2 min-w-0 flex-1">
-                <span className="text-[13.5px] font-semibold leading-[1.55] text-foreground break-words">
-                  <span className="text-primary mr-1">{idx + 1}.</span>
+                <span className="text-[15px] font-semibold leading-[1.55] text-foreground break-words">
+                  <span className="mr-1 text-muted-foreground">{idx + 1}.</span>
                   {slot.label?.trim() || `항목 ${idx + 1}`}
                   {slot.required !== false && <span className="text-destructive ml-1">*</span>}
                 </span>
@@ -115,7 +115,7 @@ export default function SlotAnswerPanel({ questionId, sessionId, slots, values, 
 
             {showRubric && slot.rubric && (
               <div className="text-[12px] leading-relaxed text-muted-foreground bg-muted/40 border border-border/60 rounded px-2.5 py-1.5">
-                💡 {slot.rubric}
+                {slot.rubric}
               </div>
             )}
 
@@ -125,7 +125,7 @@ export default function SlotAnswerPanel({ questionId, sessionId, slots, values, 
                 onChange={(e) => onChange(slot.id, e.target.value)}
                 placeholder={slot.placeholder || '답안을 작성하세요...'}
                 maxLength={slot.max_length || 5000}
-                className="min-h-[120px] text-[13px]"
+                className="min-h-[120px] text-[15px]"
               />
             )}
 
@@ -135,7 +135,7 @@ export default function SlotAnswerPanel({ questionId, sessionId, slots, values, 
                 onChange={(e) => onChange(slot.id, e.target.value)}
                 placeholder={slot.placeholder || '답안을 입력하세요'}
                 maxLength={slot.max_length || 500}
-                className="text-[13px]"
+                className="text-[15px]"
               />
             )}
 
@@ -151,7 +151,7 @@ export default function SlotAnswerPanel({ questionId, sessionId, slots, values, 
                   }
                 }}
                 placeholder={slot.placeholder || '숫자만 입력'}
-                className="text-[13px]"
+                className="text-[15px]"
               />
             )}
 
@@ -163,7 +163,7 @@ export default function SlotAnswerPanel({ questionId, sessionId, slots, values, 
                   value={value}
                   onChange={(e) => onChange(slot.id, e.target.value)}
                   placeholder={slot.placeholder || 'https://...'}
-                  className="text-[13px] pl-8"
+                  className="text-[15px] pl-8"
                 />
               </div>
             )}

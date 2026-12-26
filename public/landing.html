@@ -102,949 +102,459 @@
  }
 ]
 </script>
+<link rel="preload" as="image" href="/hero-silver.webp" type="image/webp" fetchpriority="high">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-  :root{
-    --bg:#0a0b0d; --bg2:#101216; --card:#14171c; --line:#232830; --line2:#2d333d;
-    --ink:#f3f5f8; --mut:#aab2be; --faint:#6b7481;
-    --accent:#0a84ff; --accent-hi:#3ba0ff; --gold:#e8b64c; --good:#34c759;
-    /* 강조용 밝은 컬러 — 검정 섹션에 색을 넣는다 */
-    --violet:#8b6cff; --cyan:#22d3ee; --hot:#ff6a3d; --lime:#a3e635; --pink:#ff5d8f;
-    --grad-hero:linear-gradient(103deg,#3ba0ff 0%,#8b6cff 44%,#22d3ee 100%);
-    --grad-warm:linear-gradient(100deg,#ff6a3d,#ff5d8f 60%,#8b6cff);
-    --maxw:1120px;
-  }
-  /* 그라데이션 텍스트 유틸 */
-  .g-cool{background:var(--grad-hero);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
-  .g-warm{background:var(--grad-warm);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{background:var(--bg);color:var(--ink);
-    font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;
-    -webkit-font-smoothing:antialiased;line-height:1.5;font-variation-settings:"wght" 420}
-  a{color:inherit;text-decoration:none}
-  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
-  .band{padding:96px 0}
-  @media(max-width:640px){.band{padding:64px 0}}
-  .eyebrow{font-size:13px;letter-spacing:.02em;color:var(--accent-hi);font-variation-settings:"wght" 650;text-transform:uppercase}
-  h2.sec{font-size:34px;line-height:1.2;font-variation-settings:"wght" 760;letter-spacing:-.02em;margin-top:10px}
-  @media(max-width:640px){h2.sec{font-size:26px}}
-  .lead{color:var(--mut);font-size:17px;max-width:640px;margin-top:16px;line-height:1.65}
-  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:13px 22px;font-size:15px;font-variation-settings:"wght" 600;transition:.18s}
-  .btn-p{background:var(--accent);color:#fff}
-  .btn-p:hover{background:var(--accent-hi)}
-  .btn-g{border:1px solid var(--line2);color:var(--ink)}
-  .btn-g:hover{border-color:var(--accent);color:var(--accent-hi);background:rgba(10,132,255,.06)}
+  /* 승인 시안: 검정 첫 화면 + 흰 본문. 색은 핵심 행동의 파랑 하나, 나머지는 회색 선과 글자로 구분한다 */
+  :root{--blue:#235be3;--sub:#646e7e;--line:#e2e5eb;--bg:#f6f7fa;--ink:#171c26;--body:#485262}
+  *{box-sizing:border-box}
+  html{background:#090b10;scroll-behavior:smooth}
+  body{margin:0;background:#fff;color:#191e28;font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;
+    letter-spacing:-.025em;word-break:keep-all;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  button,a,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit}
+  a{text-decoration:none}
+  button{cursor:pointer;border:0;background:none;padding:0}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #829dff;outline-offset:2px}
+  h1,h2,h3,p,ul,ol,figure,dl,dd{margin:0;padding:0}
+  ul,ol{list-style:none}
+  h1,h2,h3{letter-spacing:-.044em;line-height:1.28}
+  b,strong{font-weight:650}
+  svg{flex-shrink:0;display:block}
+  small{color:var(--sub);font-size:14px;letter-spacing:-.02em}
+  [hidden]{display:none!important}
+  #site{background:#fff;margin:auto;overflow:hidden}
+  .wrap{width:88%;max-width:1440px;margin:auto}
+  .row,.between,.actions{display:flex;align-items:center;gap:14px}
+  .between{justify-content:space-between}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:46px;padding:0 19px;border:1px solid var(--line);border-radius:8px;
+    background:#fff;color:var(--ink);font-size:15px;font-weight:570;white-space:nowrap;transition:background .2s,color .2s,opacity .2s}
+  .btn:hover,.mast a:hover,.textlink:hover,.links a:hover{opacity:.78}
+  .btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.ghost{background:transparent;border-color:#ffffff42;color:#fff}
 
-  /* nav */
-  header.nav{position:sticky;top:0;z-index:50;background:rgba(10,11,13,.72);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-  .nav .wrap{display:flex;align-items:center;gap:20px;height:64px}
-  .brand{display:flex;align-items:center;gap:10px;font-variation-settings:"wght" 760;letter-spacing:-.01em}
-  .brand .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#7b5cff);display:grid;place-items:center;font-size:15px}
-  .brand .sub{font-size:11px;color:var(--faint);font-variation-settings:"wght" 500}
-  nav.links{display:none;gap:26px;margin-left:14px}
-  nav.links a{font-size:14px;color:var(--mut)}
-  nav.links a:hover{color:var(--ink)}
-  .nav .cta{margin-left:auto;display:flex;gap:10px;align-items:center}
-  @media(min-width:900px){nav.links{display:flex}}
+  /* 첫 화면 */
+  .hero{background:#090b10;color:#fbfcff;overflow:hidden}
+  .mast{position:relative;z-index:2;height:80px;border-bottom:1px solid #ffffff19}
+  .brand{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:770;letter-spacing:-.045em;white-space:nowrap}
+  .brand small{font-size:12px;letter-spacing:0;color:#929ba9;font-weight:480;margin-top:4px}
+  .mast nav{display:flex;gap:35px;font-size:15px;color:#bfc4cc}
+  .mast .actions{font-size:14px;gap:25px}
+  .mast .btn{height:39px;font-size:14px;padding:0 17px}
+  .stage{position:relative;height:clamp(552px,43vw,685px);display:flex;align-items:center}
+  .art{position:absolute;right:-3.3%;width:52%;top:50%;transform:translateY(-50%);pointer-events:none}
+  .art div{animation:float 13s ease-in-out infinite alternate}
+  .art img{display:block;width:100%;height:auto;mix-blend-mode:lighten;transition:transform 1.3s cubic-bezier(.2,.65,.33,1)}
+  @keyframes float{to{transform:rotate(4deg) scale(1.035)}}
+  .message{position:relative;z-index:1}
+  .eyebrow{display:flex;align-items:center;gap:12px;font-weight:510;color:#adb5c3;letter-spacing:.005em}
+  .eyebrow:before{content:'';width:30px;height:2px;background:#6894ff}
+  .copy{animation:appear .5s ease both}
+  @keyframes appear{from{opacity:0;transform:translateY(10px)}}
+  .copy .h1{font-size:clamp(47px,4.02vw,68px);font-weight:690;letter-spacing:-.052em;line-height:1.24;margin:25px 0 0}
+  .copy .h1.long{font-size:clamp(44px,3.55vw,60px)}
+  .copy .lead{color:#b8becb;font-size:18px;line-height:1.65;max-width:min(46vw,570px);margin-top:22px}
+  .copy .lead b{color:#e6e9ef;font-weight:600}
+  @media(max-width:1280px){.copy .h1{font-size:51px}.copy .h1.long{font-size:45px}.copy .lead{max-width:535px}.stage{height:552px}}
+  .message .actions{margin-top:38px}
+  .message .btn{height:50px;padding:0 23px;font-size:16px}
+  .message .blue{background:#2c60e7;border-color:#2c60e7}
+  .pager{position:absolute;bottom:7.5%;left:0;display:flex;align-items:center;gap:19px;font-size:13px;color:#9299a6}
+  .pager b{color:#fff;font-size:14px}
+  .pager button{height:34px;width:32px;display:inline-flex;align-items:center;justify-content:center}
+  .pager .row{gap:4px}
+  .bars{display:flex;gap:5px}
+  .bars button:after{content:'';width:100%;height:2px;background:#ffffff4d}
+  .bars [aria-current]:after{background:#fff}
 
-  /* ── 스크롤스크럽 히어로 (scrollytelling) ── */
-  .hero-scroll{position:relative;height:420vh}            /* 스크롤 길이 = 스크럽 구간 */
-  .hero-stage{position:sticky;top:0;height:100vh;overflow:hidden;
-    background:radial-gradient(1200px 620px at 72% -8%,rgba(59,160,255,.18),transparent 60%),
-               radial-gradient(900px 520px at 12% 8%,rgba(139,108,255,.14),transparent 62%),var(--bg)}
-  /* 프레임 시퀀스(영상) 캔버스 — 프레임 준비되면 채워지고, 없으면 아래 오로라가 보임 */
-  #heroFrames{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s}
-  #heroFrames.on{opacity:1}
-  /* 영상이 뜨면 오로라는 은은하게 낮춘다(텍스트·영상 뭉침 방지) */
-  .hero-stage:has(#heroFrames.on) .aurora{opacity:.22}
-  /* 오로라 폴백 배경(항상 은은히 살아있음) */
-  .aurora{position:absolute;inset:-20% -10%;filter:blur(60px);opacity:.5;pointer-events:none;
-    background:
-      radial-gradient(38% 44% at 20% 30%,rgba(59,160,255,.55),transparent 60%),
-      radial-gradient(34% 40% at 78% 26%,rgba(139,108,255,.5),transparent 60%),
-      radial-gradient(32% 36% at 60% 78%,rgba(34,211,238,.42),transparent 62%);
-    animation:auroraFloat 18s ease-in-out infinite alternate}
-  @keyframes auroraFloat{from{transform:translate3d(-2%,-1%,0) scale(1)}to{transform:translate3d(3%,2%,0) scale(1.12)}}
-  .hero-grid{position:absolute;inset:0;pointer-events:none;opacity:.35;
-    background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),
-                     linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);
-    background-size:44px 44px;mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent 85%)}
-  .hero-vignette{position:absolute;inset:0;z-index:2;pointer-events:none;
-    background:
-      radial-gradient(100% 78% at 50% 50%,rgba(6,7,9,.52),rgba(6,7,9,.22) 68%,transparent 100%),
-      linear-gradient(180deg,rgba(6,7,9,.5) 0%,transparent 24%,transparent 58%,var(--bg) 99%)}
-  /* 스크럽 진행바 */
-  .hero-progress{position:absolute;left:0;top:0;height:3px;width:0;z-index:6;background:var(--grad-hero);
-    box-shadow:0 0 18px rgba(59,160,255,.6)}
-  /* 카피 레이어 — 스크롤에 따라 순차 등장 */
-  .hero-copy{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:0 22px;z-index:5}
-  .hero-line{position:absolute;max-width:min(920px,92vw);opacity:0;transform:translateY(34px);
-    transition:opacity .4s ease,transform .4s cubic-bezier(.2,.7,.2,1);will-change:opacity,transform}
-  /* 숨은 문구가 위에 겹쳐 보이는 문구의 단추를 가로채지 않게 */
-  .hero-line:not(.show){pointer-events:none}
-  .hero-line.show{opacity:1;transform:none}
-  .hero-line .kicker{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);
-    border-radius:999px;padding:7px 15px;font-size:13px;color:var(--mut);margin-bottom:22px;
-    background:rgba(20,23,28,.6);backdrop-filter:blur(6px)}
-  .hero-line .kicker .dot{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 0 4px rgba(52,199,89,.18)}
-  .hero-line h1,.hero-line .h1{font-size:clamp(26px,6.4vw,68px);line-height:1.14;letter-spacing:-.035em;
-    font-variation-settings:"wght" 840;text-shadow:0 2px 30px rgba(0,0,0,.55),0 1px 4px rgba(0,0,0,.5);
-    word-break:keep-all;overflow-wrap:break-word;text-wrap:balance}
-  .hero-line .lead2{text-shadow:0 1px 12px rgba(0,0,0,.6)}
-  /* 영상 위 강조어: 솔리드 밝은 블루, 그림자 없이 또렷하게(사용자 요청). */
-  .hero-line h1 .em,.hero-line .h1 .em{color:#63c4ff;-webkit-text-fill-color:#63c4ff;text-shadow:none;filter:none}
-  .hero-line .lead2{margin-top:20px;font-size:clamp(15px,2.1vw,20px);color:var(--mut);line-height:1.6;
-    max-width:640px;margin-left:auto;margin-right:auto}
-  .hero-line .lead2 b{color:var(--ink);font-variation-settings:"wght" 680}
-  .hero-line .row{margin-top:30px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
-  .hero-scroll-hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:6;
-    font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);
-    display:flex;flex-direction:column;align-items:center;gap:8px;transition:opacity .4s}
-  .hero-scroll-hint .mouse{width:22px;height:34px;border:1.5px solid var(--line2);border-radius:12px;position:relative}
-  .hero-scroll-hint .mouse::after{content:"";position:absolute;left:50%;top:6px;width:3px;height:6px;border-radius:2px;
-    background:var(--accent-hi);transform:translateX(-50%);animation:wheel 1.5s ease-in-out infinite}
-  @keyframes wheel{0%{opacity:0;transform:translate(-50%,0)}30%{opacity:1}60%{opacity:1}100%{opacity:0;transform:translate(-50%,10px)}}
-  @media(prefers-reduced-motion:reduce){
-    .hero-scroll{height:auto}
-    .hero-stage{position:relative;height:auto;padding:110px 0 90px}
-    .hero-copy{position:relative;display:block}
-    .hero-line{position:relative;opacity:1;transform:none;margin:0 auto 46px;max-width:820px}
-    .aurora{animation:none}.hero-scroll-hint,.hero-progress{display:none}
-    #heroFrames{display:none}
-  }
+  /* 제품 미리보기 — 실제 체험 화면(/demo)을 줄여 보여 준다 */
+  .preview{background:#f3f5f8;padding-bottom:78px}
+  .switch{height:94px}
+  .switch h2{font-size:21px;font-weight:680}
+  .switch .hint{border-left:1px solid #ccd1dc;padding-left:14px;color:var(--sub);font-size:13px}
+  .tabs{display:flex;gap:6px}
+  .tabs button{display:inline-flex;align-items:center;gap:8px;padding:9px 17px;border-radius:7px;color:#5d6675;font-size:14px;font-weight:540}
+  .tabs [aria-pressed=true]{background:#1a202b;color:#fff}
+  .expand{display:grid;place-items:center;width:39px;height:39px;margin-left:12px;border:1px solid #d4dae2;border-radius:7px}
+  .frame{position:relative;aspect-ratio:1280/790;overflow:hidden;background:#fff;border:1px solid #d9dee7;border-radius:15px;box-shadow:0 16px 38px #19294609}
+  .work{position:absolute;left:0;top:0;width:1280px;height:790px;transform-origin:0 0}
+  .work iframe,.shot,.shot img{position:absolute;inset:0;width:1280px;height:790px;border:0;display:block}
+  .shot{z-index:2;transition:opacity .25s}
+  .shot.gone{opacity:0;pointer-events:none}
+  .loading{position:absolute;z-index:3;left:50%;bottom:26px;transform:translateX(-50%);padding:9px 16px;border-radius:8px;background:#1a202b;color:#fff;font-size:14px}
+  .wide .hide-wide{display:none}
+  .wide .wrap{width:98%;max-width:1650px}
+  .wide .preview{min-height:100vh;padding-bottom:0}
+  .wide .switch{height:64px}
+  .wide .frame{border-radius:9px}
 
-  /* 한국어 줄바꿈: 어절 중간에서 끊지 않고 띄어쓰기에서만 (강제 줄바꿈 방지) */
-  h1,h2,h3,.sec,.lead,.lead2,.quote,.punch,.hero-line h1,.hero-line .h1,.news-card .hl,.role .r,.comp .c,.card h3,.why-list .w{
-    word-break:keep-all;overflow-wrap:break-word}
-  h2.sec,.punch,.quote{text-wrap:balance}
-  .btn{white-space:nowrap}
-
-  /* ── 모바일 최적화 ── */
-  @media(max-width:640px){
-    .hero-scroll{height:300vh}                 /* 핀 구간 단축(모바일 스크롤 부담↓) */
-    .hero-copy{padding:0 20px}
-    .hero-line{max-width:94vw}
-    .hero-line h1,.hero-line .h1{font-size:clamp(25px,7.4vw,40px);line-height:1.18}
-    .hero-line .kicker{font-size:11.5px;padding:6px 12px}
-    .hero-line .lead2{font-size:14.5px;margin-top:16px}
-    .brk{display:none}                          /* 리드문 강제 개행은 모바일에서 해제 */
-    .hero-line .row{margin-top:24px;gap:10px}
-    .hero-line .row .btn{padding:11px 16px;font-size:14px}
-    .brand .sub{display:none}                   /* "by CDSA" 개행 방지 */
-    .nav .wrap{gap:10px}
-    .nav .cta{gap:7px}
-    .nav .cta .btn{padding:8px 12px!important;font-size:12.5px!important}
-    .nav .cta .nav-prev,.nav .cta .nav-login{display:none}
-    h2.sec{font-size:23px}
-  }
-  @media(max-width:360px){
-    .hero-line h1,.hero-line .h1{font-size:22px}
-    .nav .cta .btn{padding:7px 10px!important;font-size:12px!important}
-  }
-
-  /* proof strip */
-  .proof{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg2)}
-  .proof .wrap{padding:56px 24px 44px}
-  .proof-head{max-width:780px;margin:0 auto 30px;text-align:center}
-  .proof-head .eyebrow{display:block}
-  .proof-head h2.sec{margin-top:10px}
-  .proof-head .lead{margin:14px auto 0}
-  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;
-    padding-top:28px;border-top:1px solid var(--line)}
-  @media(min-width:820px){.stats{grid-template-columns:repeat(4,1fr);gap:1px}}
-  .stat{padding:30px 24px;position:relative}
-  .stat::before{content:"";position:absolute;left:0;top:0;width:26px;height:3px;border-radius:2px}
-  .stat:nth-child(1)::before{background:var(--accent-hi)}
-  .stat:nth-child(2)::before{background:var(--violet)}
-  .stat:nth-child(3)::before{background:var(--cyan)}
-  .stat:nth-child(4)::before{background:var(--hot)}
-  .stat .n{font-size:30px;font-variation-settings:"wght" 800;letter-spacing:-.02em}
-  .stat .n b{background:var(--grad-hero);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-  .stat .k{margin-top:6px;font-size:13.5px;color:var(--mut)}
-
-  /* ── 언론 속 흐름 : 트럼프카드 덱 ── */
-  #signal{background:radial-gradient(900px 460px at 82% -10%,rgba(139,108,255,.12),transparent 62%),var(--bg)}
-  .deck-wrap{margin-top:44px;display:flex;justify-content:center}
-  .deck{position:relative;display:flex;justify-content:center;align-items:flex-end;
-    perspective:1400px;padding:34px 0 12px;min-height:300px}
-  .news-card{position:relative;width:222px;min-height:262px;flex:0 0 auto;
-    border:1px solid var(--line2);border-radius:18px;padding:20px 18px;
-    background:linear-gradient(170deg,#171b22,#0f1217);
-    box-shadow:0 22px 46px -18px rgba(0,0,0,.75);
-    transform-origin:bottom center;cursor:pointer;
-    transition:transform .55s cubic-bezier(.2,.8,.2,1),box-shadow .35s,border-color .3s;
-    margin-left:-60px}                                   /* 겹쳐서 부채꼴 */
-  .news-card:first-child{margin-left:0}
-  /* 초기 부채꼴 각도(트럼프카드) — 5장 */
-  .news-card:nth-child(1){transform:rotate(-16deg) translateY(24px)}
-  .news-card:nth-child(2){transform:rotate(-8deg) translateY(9px)}
-  .news-card:nth-child(3){transform:rotate(0deg) translateY(2px)}
-  .news-card:nth-child(4){transform:rotate(8deg) translateY(9px)}
-  .news-card:nth-child(5){transform:rotate(16deg) translateY(24px)}
-  /* 스크롤 진입 시 덱이 한 번 펼쳐지는 리빌 */
-  .deck.dealt .news-card{transition:transform .7s cubic-bezier(.2,.8,.2,1),box-shadow .35s,border-color .3s}
-  .deck:not(.dealt) .news-card{transform:translateY(60px) rotate(0) scale(.96);opacity:0}
-  /* 덱 호버 → 카드가 나란히 펴진다 */
-  @media(hover:hover) and (min-width:820px){
-    .deck:hover .news-card{margin-left:10px;box-shadow:0 26px 50px -20px rgba(0,0,0,.8)}
-    .deck:hover .news-card:first-child{margin-left:0}
-    .deck:hover .news-card:nth-child(1){transform:rotate(-2.4deg) translateY(0)}
-    .deck:hover .news-card:nth-child(2){transform:rotate(-1.2deg) translateY(-4px)}
-    .deck:hover .news-card:nth-child(3){transform:rotate(0deg) translateY(-6px)}
-    .deck:hover .news-card:nth-child(4){transform:rotate(1.2deg) translateY(-4px)}
-    .deck:hover .news-card:nth-child(5){transform:rotate(2.4deg) translateY(0)}
-    .deck .news-card:hover{transform:translateY(-22px) rotate(0) scale(1.05)!important;z-index:9;
-      border-color:var(--accent);box-shadow:0 34px 60px -18px rgba(10,132,255,.4)}
-  }
-  .news-card .src{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;
-    font-variation-settings:"wght" 680;letter-spacing:.01em}
-  .news-card .src .pip{width:8px;height:8px;border-radius:2px}
-  .news-card:nth-child(1) .src{color:var(--accent-hi)} .news-card:nth-child(1) .src .pip{background:var(--accent-hi)}
-  .news-card:nth-child(2) .src{color:var(--violet)}    .news-card:nth-child(2) .src .pip{background:var(--violet)}
-  .news-card:nth-child(3) .src{color:var(--cyan)}      .news-card:nth-child(3) .src .pip{background:var(--cyan)}
-  .news-card:nth-child(4) .src{color:var(--hot)}       .news-card:nth-child(4) .src .pip{background:var(--hot)}
-  .news-card:nth-child(5) .src{color:#ff4d4d}          .news-card:nth-child(5) .src .pip{background:#ff4d4d}
-  /* 영상 카드 표시 */
-  .news-card .vtag{position:absolute;top:16px;right:16px;display:inline-flex;align-items:center;gap:4px;
-    font-size:10px;font-variation-settings:"wght" 700;color:#ff4d4d;border:1px solid rgba(255,77,77,.4);
-    border-radius:6px;padding:2px 6px;background:rgba(255,77,77,.08)}
-  .news-card .hl{margin-top:14px;font-size:16.5px;line-height:1.42;font-variation-settings:"wght" 760;
-    letter-spacing:-.015em;color:var(--ink)}
-  .news-card .dek{margin-top:10px;font-size:12.5px;color:var(--mut);line-height:1.55}
-  .news-card .go{position:absolute;left:18px;bottom:16px;font-size:12px;color:var(--faint);
-    font-variation-settings:"wght" 620;transition:color .2s}
-  .news-card:hover .go{color:var(--accent-hi)}
-  .deck-src{text-align:center;margin-top:26px;font-size:12.5px;color:var(--faint)}
-  @media(max-width:819px){
-    .deck{flex-direction:column;align-items:stretch;perspective:none;gap:12px;min-height:0;padding:8px 0}
-    .news-card{width:auto;min-height:0;margin-left:0!important;transform:none!important;padding-bottom:44px}
-    .deck:not(.dealt) .news-card{transform:translateY(24px)!important;opacity:0}
-    .news-card:nth-child(n){transform:none}
-  }
-
-  /* credibility */
-  .cred{background:linear-gradient(180deg,var(--bg2),var(--bg))}
-  .cred-card{position:relative;border:1px solid var(--line);border-radius:20px;background:var(--card);
-    padding:34px;margin-top:30px;overflow:hidden}
-  .cred-card::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--grad-hero)}
-  .cred-card::after{content:"";position:absolute;right:-80px;top:-80px;width:240px;height:240px;border-radius:50%;
-    background:radial-gradient(circle,rgba(139,108,255,.16),transparent 70%);pointer-events:none}
-  .cred-card .who{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
-  .avatar{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#243244,#12161c);border:1px solid var(--line2);display:grid;place-items:center;font-size:22px}
-  .who .nm{font-size:19px;font-variation-settings:"wght" 720}
-  .who .rl{font-size:13.5px;color:var(--mut);margin-top:3px}
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
-  .chip{border:1px solid var(--line2);border-radius:999px;padding:7px 13px;font-size:12.5px;color:var(--mut)}
-  .chip b{color:var(--ink);font-variation-settings:"wght" 620}
-  .chip:first-child{border-color:rgba(59,160,255,.5);background:rgba(59,160,255,.08);color:var(--ink)}
-  .chip:first-child b{color:var(--accent-hi)}
-  .verify{margin-top:24px;padding-top:22px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-  .vlabel{font-size:13px;color:var(--faint);margin-right:4px;font-variation-settings:"wght" 600}
-  .btn-v{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line2);border-radius:999px;padding:9px 16px;font-size:13px;color:var(--ink);background:var(--bg2);transition:.16s;font-variation-settings:"wght" 560}
-  .btn-v:hover{border-color:var(--accent);color:var(--accent-hi);background:rgba(10,132,255,.06)}
-
-  /* grid cards */
-  .grid{display:grid;gap:16px;margin-top:34px}
-  .g3{grid-template-columns:1fr}
-  @media(min-width:820px){.g3{grid-template-columns:repeat(3,1fr)}}
-  .card{border:1px solid var(--line);border-radius:18px;background:var(--card);padding:26px}
-  .card .ico{width:42px;height:42px;border-radius:12px;background:rgba(10,132,255,.12);color:var(--accent-hi);display:grid;place-items:center;font-size:20px;margin-bottom:16px}
-  .card h3{font-size:18px;font-variation-settings:"wght" 700;letter-spacing:-.01em}
-  .card p{color:var(--mut);font-size:14.5px;margin-top:9px;line-height:1.6}
-  .card .tags{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px}
-  .tag{font-size:11.5px;color:var(--faint);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
-  .num{position:absolute;top:20px;right:22px;font-size:13px;color:var(--faint);font-variation-settings:"wght" 700}
-  .card{position:relative}
-  .card .fit{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut);line-height:1.55}
-  .card .fit .fl{display:inline-block;color:var(--accent-hi);font-variation-settings:"wght" 700;margin-right:6px}
-  .card .fit b{color:var(--ink);font-variation-settings:"wght" 600}
-
-  /* roles / common competency */
-  .roles{display:grid;gap:12px;margin-top:32px;grid-template-columns:1fr}
-  @media(min-width:600px){.roles{grid-template-columns:repeat(2,1fr)}}
-  @media(min-width:960px){.roles{grid-template-columns:repeat(4,1fr)}}
-  .role{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:18px 20px}
-  .role .r{font-size:14.5px;font-variation-settings:"wght" 720}
-  .role .e{font-size:12.5px;color:var(--mut);margin-top:7px;line-height:1.5}
-  .punch{margin-top:32px;border:1px solid var(--line2);border-radius:18px;padding:28px 30px;
-    background:linear-gradient(135deg,rgba(10,132,255,.12),transparent 70%);
-    font-size:21px;line-height:1.4;font-variation-settings:"wght" 720;letter-spacing:-.01em}
-  @media(max-width:640px){.punch{font-size:17px;padding:22px}}
-  .punch .hl{color:var(--accent-hi)}
-
-  /* competency */
-  .comp{display:grid;gap:10px;margin-top:30px;grid-template-columns:1fr}
-  @media(min-width:720px){.comp{grid-template-columns:repeat(2,1fr)}}
-  @media(min-width:1000px){.comp{grid-template-columns:repeat(3,1fr)}}
-  .comp .c{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:18px 20px}
-  .comp .c .t{font-size:15px;font-variation-settings:"wght" 680}
-  .comp .c .d{font-size:13px;color:var(--mut);margin-top:5px;line-height:1.55}
-  .comp .c .t .k{color:var(--accent-hi);font-size:12px;margin-right:7px}
-  .proc{margin-top:44px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(34,211,238,.06),transparent 70%),var(--card);padding:26px 26px 24px}
-  .proc .proch{font-size:23px;line-height:1.3;letter-spacing:-.01em;font-variation-settings:"wght" 760;margin:8px 0 10px}
-  .proc .tags{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
-  @media(min-width:720px){.proc{padding:32px 34px 30px}.proc .proch{font-size:27px}}
-
-  /* philosophy */
-  .philo{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .quote{font-size:30px;line-height:1.35;letter-spacing:-.02em;font-variation-settings:"wght" 720;max-width:820px}
-  @media(max-width:640px){.quote{font-size:22px}}
-  .quote .hl{color:var(--accent-hi)}
-  .philo .by{margin-top:22px;color:var(--mut);font-size:14px}
-
-  /* how different */
-  .why-list{margin-top:30px;display:grid;gap:14px;grid-template-columns:1fr}
-  @media(min-width:820px){.why-list{grid-template-columns:repeat(3,1fr)}}
-  .why-list .w{border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--card)}
-  .why-list .w .h{font-size:16px;font-variation-settings:"wght" 700}
-  .why-list .w .p{color:var(--mut);font-size:14px;margin-top:8px;line-height:1.6}
-
-  /* cta */
-  .cta-band{background:radial-gradient(700px 320px at 50% 0,rgba(10,132,255,.16),transparent 65%),var(--bg)}
-  .cta-box{text-align:center;border:1px solid var(--line2);border-radius:24px;background:var(--card);padding:48px 28px}
-  .cta-box h2{font-size:32px;letter-spacing:-.02em;font-variation-settings:"wght" 780}
-  @media(max-width:640px){.cta-box h2{font-size:24px}}
-  .cta-box p{color:var(--mut);margin-top:12px;font-size:16px}
-  .cta-box .row{margin-top:26px;display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
-  .contact{margin-top:22px;font-size:14px;color:var(--faint)}
-  .contact a{color:var(--mut)}
-  .contact a:hover{color:var(--accent-hi)}
-
-  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--faint);font-size:13px}
-  .flinkrow{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
-  .flinkrow a{color:var(--mut);font-size:13px} .flinkrow a:hover{color:var(--accent-hi)}
-  .flinkrow a.strong{color:var(--ink);font-variation-settings:"wght" 680}
-  .fbiz{display:flex;flex-direction:column;gap:5px;line-height:1.6}
-  .fbrand{color:var(--mut);font-variation-settings:"wght" 700;font-size:13.5px;margin-bottom:2px}
-  .fline{color:var(--faint);font-size:12.5px}
-  .fline a{color:var(--mut)} .fline a:hover{color:var(--accent-hi)}
-  .fcopy{margin-top:10px;font-size:12px;color:var(--faint)}
-
-  /* 요금제(상품) */
-  #pricing{background:radial-gradient(800px 420px at 20% -10%,rgba(232,182,76,.10),transparent 62%),var(--bg)}
-  .plans{display:grid;gap:16px;margin-top:34px;grid-template-columns:1fr}
-  @media(min-width:820px){.plans{grid-template-columns:repeat(3,1fr)}}
-  .plan{position:relative;border:1px solid var(--line);border-radius:20px;background:var(--card);padding:28px 24px;display:flex;flex-direction:column}
-  .plan.feat{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 24px 50px -24px rgba(10,132,255,.4)}
-  .plan .badge2{position:absolute;top:-11px;left:24px;background:var(--grad-hero);color:#fff;font-size:11.5px;
-    font-variation-settings:"wght" 700;padding:4px 11px;border-radius:999px}
-  .plan .pname{font-size:16px;font-variation-settings:"wght" 720;color:var(--ink)}
-  .plan .pprice{margin-top:12px;font-size:32px;font-variation-settings:"wght" 820;letter-spacing:-.02em;color:var(--ink)}
-  .plan .pprice span{font-size:14px;color:var(--mut);font-variation-settings:"wght" 500;margin-left:4px}
-  .plan ul{list-style:none;margin:18px 0 22px;display:flex;flex-direction:column;gap:9px}
-  .plan li{font-size:13.5px;color:var(--mut);display:flex;gap:8px;align-items:flex-start}
-  .plan li::before{content:"✓";color:var(--good);font-variation-settings:"wght" 800}
-  .plan .btn{margin-top:auto;justify-content:center;width:100%}
-  .pnote{margin-top:20px;font-size:12.5px;color:var(--faint)}
-
-  /* ── 애니메이션 ─────────────────────────────────────── */
-  /* 소개 영상 — 표지를 눌러야 유튜브를 불러온다(첫 화면 속도·쿠키) */
-  .film{padding:88px 0 80px;scroll-margin-top:64px}
-  .film .wrap{max-width:1040px}
-  .film-head{text-align:center;margin-bottom:30px}
-  .film-head .lead{margin-left:auto;margin-right:auto;text-wrap:balance}
-  .film-box{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000;border:1px solid var(--line2);box-shadow:0 30px 90px rgba(0,0,0,.5)}
+  /* 본문 */
+  .info{padding:100px 0}
+  .info+.info:not(.alt){border-top:1px solid var(--line)}
+  .alt+.info:not(.alt){border-top:0}
+  .over{font-size:14px;font-weight:630;color:var(--blue);margin-bottom:18px}
+  .info h2{font-size:40px;font-weight:680;letter-spacing:-.047em}
+  .info .text{font-size:17px;color:#5d6675;line-height:1.7;margin-top:22px;max-width:820px}
+  .info .text b{color:var(--ink)}
+  .alt{background:var(--bg)}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:78px;align-items:center}
+  .film-box{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#090b10}
   .film-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  .film-play{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer;color:#fff;font:inherit}
-  .film-play img{width:100%;height:100%;object-fit:cover;display:block}
-  .film-play .tri{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:var(--accent);display:grid;place-items:center;box-shadow:0 10px 40px rgba(0,0,0,.5);transition:background .18s}
-  .film-play:hover .tri{background:var(--accent-hi)}
-  .film-play:focus-visible{outline:3px solid var(--accent-hi);outline-offset:-3px}
-  .film-play .len{position:absolute;right:16px;bottom:14px;padding:4px 10px;border-radius:7px;background:rgba(0,0,0,.72);font-size:13.5px}
-  .film-note{margin-top:14px;text-align:center;font-size:13px;color:var(--mut)}
-  @media(max-width:640px){.film{padding:56px 0 52px}.film-box{border-radius:12px}.film-play .tri{width:54px;height:54px;margin:-27px 0 0 -27px}.film-play .tri svg{width:22px;height:22px}}
+  .film-play{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center}
+  .film-play img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1)}
+  .film-play .tri{position:relative;width:60px;height:60px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center;transition:transform .2s}
+  .film-play:hover .tri{transform:scale(1.06)}
+  .film-play .len{position:absolute;right:14px;bottom:12px;padding:3px 9px;border-radius:6px;background:#090b10cc;color:#fff;font-size:13px}
+  .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:44px}
+  .cols>*{border-top:2px solid var(--ink);padding-top:22px}
+  .cols h3{font-size:23px;font-weight:650;margin-bottom:14px}
+  .cols p{font-size:16px;color:#5d6675;line-height:1.7}
+  .cols p b{color:var(--ink)}
+  .cols .fit{margin-top:14px;font-size:15px}
+  .rows{margin-top:40px;border-top:1px solid var(--ink)}
+  .rows.two{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}
+  .rows>*{display:grid;grid-template-columns:190px 1fr;gap:24px;align-items:baseline;padding:18px 4px;border-bottom:1px solid var(--line)}
+  .rows .k{font-size:17px;font-weight:620;letter-spacing:-.035em}
+  .rows .d{font-size:15px;color:#5d6675;line-height:1.65}
+  .rows.comp>*{grid-template-columns:34px 232px 1fr;gap:16px}
+  .rows.comp .n{color:var(--sub);font-size:14px}
+  .rows.news>*{grid-template-columns:170px 1fr auto;gap:28px;align-items:center;padding:20px 4px;transition:background .2s}
+  .rows.news>a:hover{background:var(--bg)}
+  .rows.news .src{font-size:14px;color:var(--sub)}
+  .rows.news .k{display:block;font-size:19px}
+  .rows.news .go{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--blue)}
+  .close{margin-top:44px;font-size:23px;font-weight:620;line-height:1.55;letter-spacing:-.04em}
+  .textlink{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--blue)}
+  .credentials{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .credentials b{display:block;font-size:26px;letter-spacing:-.045em}
+  .credentials span{font-size:14px;color:var(--sub);line-height:1.55;display:block}
+  .who-more{margin-top:52px;padding-top:28px;border-top:1px solid #dce1e8;display:grid;grid-template-columns:1fr 1fr;gap:78px}
+  .who-more p,.who-more li{font-size:15px;color:#4b5565;line-height:1.75}
+  .links{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:16px}
+  .quote{margin-top:64px;font-size:25px;font-weight:600;line-height:1.55;letter-spacing:-.042em}
+  .price>div{display:flex;flex-direction:column;align-items:flex-start}
+  .price b.p{display:block;font-size:32px;font-weight:600;letter-spacing:-.04em;margin-bottom:4px}
+  .price .p small{font-size:15px;font-weight:450}
+  .price .tax{font-size:14px;color:var(--sub);min-height:23px}
+  .price ul{margin:16px 0 26px;flex:1}
+  .price li{position:relative;padding:5px 0 5px 16px;font-size:15px;color:var(--body);line-height:1.6}
+  .price li:before{content:'';position:absolute;left:2px;top:15px;width:5px;height:1.5px;background:#8a93a1}
+  .fine{margin-top:36px;font-size:14px;color:var(--sub);line-height:1.75}
+  footer{background:#090b10;color:#fff;padding:80px 0 38px}
+  footer h2{font-size:36px;font-weight:680}
+  footer .p{color:#aeb5c0;margin:10px 0 30px;font-size:16px}
+  footer .contact{display:flex;gap:26px;margin-top:30px;color:#c9ced7;font-size:15px}
+  footer .foot{border-top:1px solid #ffffff25;margin-top:62px;padding-top:26px;color:#a3aab6;font-size:14px;line-height:1.8;align-items:flex-start}
+  footer .legal{display:flex;gap:24px;margin-bottom:12px;color:#dfe3ea}
+  footer .legal .strong{font-weight:680;color:#fff}
 
-  /* 등장 리빌 (fade-up) — JS 가 대상에 .rv 부여, 뷰포트 진입 시 .show */
-  .rv{opacity:0;transform:translateY(28px);
-    transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
-  .rv.show{opacity:1;transform:none}
-  /* 3D 틸트 카드는 translate 대신 opacity 만 리빌(틸트와 충돌 방지) */
-  .grid.g3{perspective:900px}
-  .grid.g3 .card{transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .18s ease-out;transform-style:preserve-3d;will-change:transform}
-  .grid.g3 .card.rv{transform:none}
-  /* 호버 리프트 (hover lift) */
-  .role,.comp .c,.why-list .w{transition:transform .3s cubic-bezier(.34,1.56,.64,1),border-color .3s,background .3s}
-  .role:hover,.comp .c:hover,.why-list .w:hover{transform:translateY(-6px);border-color:var(--line2)}
-  .btn-v,.btn-p,.btn-g{transition:transform .25s cubic-bezier(.34,1.56,.64,1),background .18s,border-color .18s,color .18s}
-  .btn-p:hover,.btn-g:hover,.btn-v:hover{transform:translateY(-2px)}
-  @media(prefers-reduced-motion:reduce){
-    .rv{opacity:1!important;transform:none!important;transition:none}
-    .grid.g3 .card{transition:none}
-    .role,.comp .c,.why-list .w,.btn-v,.btn-p,.btn-g{transition:none}
-  }
-
-  /* ── 문의 모달 (iframe) ─────────────────────────────── */
-  .modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;
-    background:rgba(4,6,10,.72);backdrop-filter:blur(6px)}
-  .modal.open{display:flex;animation:mfade .2s ease}
-  @keyframes mfade{from{opacity:0}to{opacity:1}}
-  .modal-panel{width:min(540px,100%);height:auto;max-height:92vh;background:var(--card);border:1px solid var(--line2);
-    border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 30px 80px -20px #000c;
-    animation:mrise .24s cubic-bezier(.2,.7,.2,1)}
-  @keyframes mrise{from{transform:translateY(16px) scale(.98);opacity:.5}to{transform:none;opacity:1}}
-  .modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;
-    border-bottom:1px solid var(--line);font-size:14px;font-variation-settings:"wght" 680;color:var(--ink)}
-  .modal-x{background:transparent;border:0;color:var(--mut);font-size:16px;cursor:pointer;
-    width:32px;height:32px;border-radius:8px;line-height:1;transition:background .15s,color .15s}
-  .modal-x:hover{background:var(--bg2);color:var(--ink)}
-  .inq-form{padding:20px 22px 22px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
-  .inq-intro{font-size:13px;color:var(--mut);line-height:1.55}
+  /* 문의 창 — 줄인 화면 바깥에 두어 휴대전화에서도 제 크기로 쓴다 */
+  .modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:#0f162d8c}
+  .modal.open{display:flex}
+  .modal-panel{width:min(540px,100%);max-height:92vh;background:#fff;color:var(--ink);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--line);font-size:18px;font-weight:650}
+  .modal-x{width:34px;height:34px;border-radius:7px;font-size:16px;color:var(--sub)}
+  .modal-x:hover{background:var(--bg)}
+  .inq-form{padding:20px 24px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+  .inq-intro{font-size:14.5px;color:#5d6675}
   .fld{display:flex;flex-direction:column;gap:6px}
-  .fld > span{font-size:12px;color:var(--mut)}
-  .fld > span b{color:var(--accent-hi)}
-  .fld input,.fld select,.fld textarea{width:100%;background:var(--bg2);border:1px solid var(--line2);
-    border-radius:11px;padding:11px 13px;font-size:14px;color:var(--ink);font-family:inherit;transition:border-color .15s}
-  .fld input::placeholder,.fld textarea::placeholder{color:var(--faint)}
-  .fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--accent)}
-  .fld textarea{resize:vertical;min-height:66px}
+  .fld>span{font-size:14px;font-weight:540}
+  .fld>span b{color:#d70015}
+  .fld input,.fld select,.fld textarea{width:100%;background:#fff;border:1px solid #d3d8e1;border-radius:8px;padding:10px 13px;font-size:16px;color:var(--ink)}
+  .fld input::placeholder,.fld textarea::placeholder{color:#8a93a1}
+  .fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px #235be326}
+  .fld textarea{resize:vertical;min-height:76px}
   .fld2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  @media(max-width:520px){.fld2{grid-template-columns:1fr}}
   .hp{position:absolute!important;left:-9999px;width:1px;height:1px;opacity:0}
-  .inq-submit{justify-content:center;width:100%;margin-top:2px}
+  .inq-submit{width:100%;margin-top:2px}
   .inq-submit[disabled]{opacity:.6;cursor:default}
-  .inq-msg{font-size:13px}
-  .inq-msg.err{color:#ff6b6b}
-  .inq-msg.ok{color:var(--good)}
-  .inq-note{font-size:11px;color:var(--faint);line-height:1.5}
+  .inq-msg{font-size:14px}
+  .inq-msg.err{color:#d70015}
+  .inq-note{font-size:13px;color:var(--sub)}
   .inq-done{padding:44px 24px;text-align:center}
-  .inq-done .big{font-size:20px;font-variation-settings:"wght" 720}
-  .inq-done p{color:var(--mut);font-size:14px;margin-top:8px;line-height:1.6}
-  @media(prefers-reduced-motion:reduce){.modal.open,.modal-panel{animation:none}}
+  .inq-done .big{font-size:21px;font-weight:680}
+  .inq-done p{color:#5d6675;margin-top:8px}
+  @media(max-width:520px){.fld2{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
+<div id="site">
+<script>
+// 좁은 화면에서는 배치를 바꾸지 않고 PC 화면을 그대로 줄여 한눈에 보이게 한다(손가락으로 확대할 수 있다)
+(function(){var s=document.getElementById('site');function fit(){var w=document.documentElement.clientWidth;s.style.width=w<1280?'1280px':'';s.style.zoom=Math.min(1,w/1280);}fit();addEventListener('resize',fit);})();
+</script>
 
-<header class="nav">
-  <div class="wrap">
-    <a class="brand" href="#top">
-      <span class="logo">◈</span>
-      <span>AI-HRD<span class="sub"> &nbsp;by CDSA</span></span>
-    </a>
-    <nav class="links">
-      <a href="#common">왜 필요한가</a>
-      <a href="#measure">무엇을 측정하나</a>
-      <a href="#who">누가 만들었나</a>
-      <a href="#pricing">요금제</a>
-      <a href="#diff">차별점</a>
+<div class="hero hide-wide" id="top">
+  <header class="wrap mast between">
+    <a class="brand" href="#top" aria-label="AI-HRD 처음으로"><svg class="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 2 30 16 16 30 2 16Z M16 8.6 8.6 16 16 23.4 23.4 16Z" fill="currentColor" fill-rule="evenodd"/><path d="M16 12.2 19.8 16 16 19.8 12.2 16Z" fill="currentColor"/></svg>AI-HRD <small>by CDSA</small></a>
+    <nav aria-label="주요 안내">
+      <a href="#why">왜 필요한가</a><a href="#measure">무엇을 측정하나</a><a href="#who">누가 만들었나</a><a href="#pricing">요금제</a>
     </nav>
-    <div class="cta">
-      <a class="btn btn-g nav-prev" href="https://app.ai-hrd.com/demo" style="padding:9px 16px;font-size:13.5px">응시 화면 미리보기</a>
-      <a class="btn btn-g nav-login" href="https://app.ai-hrd.com/login" style="padding:9px 16px;font-size:13.5px">로그인</a>
-      <a class="btn btn-g" href="https://app.ai-hrd.com/login?tab=signup" style="padding:9px 16px;font-size:13.5px">회원가입</a>
-      <a class="btn btn-p" href="#contact" data-inquiry style="padding:9px 16px;font-size:13.5px">도입 문의</a>
+    <div class="actions">
+      <a href="https://app.ai-hrd.com/login">로그인</a>
+      <a href="https://app.ai-hrd.com/login?tab=signup">회원가입</a>
+      <a class="btn" href="#contact" data-inquiry>도입 문의 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12H20 M13 5L20 12L13 19"/></svg></a>
+    </div>
+  </header>
+  <div class="wrap stage" role="region" aria-label="AI-HRD 소개">
+    <div class="art"><div><img id="knot" src="/hero-silver.webp" width="1440" height="1440" alt="" fetchpriority="high"></div></div>
+    <div class="message">
+      <div class="eyebrow">채용을 위한 AI 활용 역량평가 · 2026</div>
+      <div id="words" aria-live="polite">
+        <div class="copy"><h1 class="h1">AI 잘 쓰는 인재 검증을 위한<br>국내 최초 작업형 AI 역량평가</h1></div>
+        <div class="copy" hidden><p class="h1">“AI 잘 씁니다”를<br>채용에서 검증합니다.</p>
+          <p class="lead">이력서 한 줄·면접 몇 마디로는 알 수 없습니다.<br>지원자가 <b>실제 업무를 생성형 AI로 끝까지 해내는지</b>, 작업형 과제로 직접 봅니다.</p></div>
+        <div class="copy" hidden><p class="h1 long">국가 AI 챔피언 인증체계를<br>설계한 전문가들이 만들었습니다.</p>
+          <p class="lead">행정안전부 국가 AI역량강화 체계와 AI챔피언 인증을 설계·검증해 온 <b>한국데이터사이언티스트협회(CDSA)</b>가, 그 방법론을 채용용으로 다시 세웠습니다.</p></div>
+        <div class="copy" hidden><p class="h1">그래서, 뽑기 전에 검증합니다.</p>
+          <p class="lead">점수가 아니라 <b>6축 역량 프로파일</b>로 — 누구를 어디에 배치할지까지.</p></div>
+      </div>
+      <div class="actions">
+        <a class="btn blue" href="/demo" data-open="exam">응시 화면 미리보기 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12H20 M13 5L20 12L13 19"/></svg></a>
+        <a class="btn ghost" href="#film" data-film><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg> 90초 영상 보기</a>
+      </div>
+    </div>
+    <div class="pager">
+      <b id="num">01</b><div class="bars" id="bars"><button type="button" aria-label="소개 1" aria-current="true"></button><button type="button" aria-label="소개 2"></button><button type="button" aria-label="소개 3"></button><button type="button" aria-label="소개 4"></button></div>04
+      <div class="row"><button type="button" id="prev" aria-label="이전 문구"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg></button><button type="button" id="next" aria-label="다음 문구"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg></button></div>
     </div>
   </div>
-</header>
+</div>
 
-<main id="top">
+<section class="preview" id="product" aria-label="제품 미리보기">
+  <div class="wrap">
+    <div class="between switch">
+      <div class="row"><h2>제품 미리보기</h2><span class="hint">예시 데이터 · 입력한 내용은 저장되지 않습니다</span></div>
+      <div class="row">
+        <div class="tabs" role="group" aria-label="볼 화면"><button type="button" data-open="exam" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z M9 9h5 M9 13h7 M9 17h7"/></svg> 응시 화면</button><button type="button" data-open="admin" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z"/></svg> 운영 대시보드</button><button type="button" data-open="report" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16 M9 16v-5 M13 16V7 M17 16v-7"/></svg> 평가 리포트</button></div>
+        <button class="expand" id="expand" type="button" aria-label="화면 확대" title="화면 확대"><span class="on"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4 M16 4h4v4 M8 20H4v-4 M16 20h4v-4"/></svg></span><span class="off" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4V4 M20 8h-4V4 M4 16h4v4 M20 16h-4v4"/></svg></span></button>
+      </div>
+    </div>
+    <div class="frame" id="frame"><div class="work" id="work">
+      <button type="button" class="shot" data-shot="exam" aria-label="응시 화면 직접 해 보기" title="눌러서 직접 해 보기"><img src="/preview/exam.webp" width="1280" height="790" alt="응시 화면: 작업형 문항과 AI 작업 공간이 나란히 보인다" decoding="async"></button><button type="button" class="shot" data-shot="admin" aria-label="운영 대시보드 직접 해 보기" title="눌러서 직접 해 보기" hidden><img src="/preview/admin.webp" width="1280" height="790" alt="운영 대시보드: 진행 중 시험, 이번 달 응시, 채점 대기, 평균 점수와 할 일이 보인다" loading=lazy decoding="async"></button><button type="button" class="shot" data-shot="report" aria-label="평가 리포트 직접 해 보기" title="눌러서 직접 해 보기" hidden><img src="/preview/report.webp" width="1280" height="790" alt="역량 리포트: 총점과 역량별 득점률, 고른 역량의 과정 관찰 근거가 보인다" loading=lazy decoding="async"></button>
+      <div class="loading" id="loading" role="status" hidden>실제 화면을 여는 중입니다</div>
+    </div></div>
+  </div>
+</section>
 
-  <!-- HERO : 스크롤스크럽 스토리텔링 -->
-  <section class="hero-scroll" id="hero" aria-label="AI-HRD 소개">
-    <div class="hero-stage">
-      <canvas id="heroFrames" aria-hidden="true"></canvas>
-      <div class="aurora"></div>
-      <div class="hero-grid"></div>
-      <div class="hero-vignette"></div>
-      <div class="hero-progress" id="heroProgress"></div>
+<main class="hide-wide">
+  <section class="wrap info split" id="why" aria-label="소개 영상">
+    <div>
+      <div class="over">90초 영상</div>
+      <h2>누가 그냥 보낼 사람이고,<br>누가 멈출 사람일까요?</h2>
+      <p class="text">AI가 쓴 안내문에 틀린 숫자가 하나 있습니다.<br>지원자가 그 숫자를 찾아내는지, 실제 응시 화면으로 보여드립니다.</p>
+      <p style="margin-top:22px"><small>영상 속 회사·지원자·점수는 예시 데이터이고, 이야기 장면의 인물과 장소는 AI로 만들었습니다.</small></p>
+    </div>
+    <div class="film-box" id="film">
+      <button class="film-play" type="button" aria-label="AI-HRD 소개 영상 재생 (1분 29초)">
+        <img src="/film-poster.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="면접관이 똑같이 'AI 잘 씁니다'라고 적힌 지원서 두 장을 들고 있는 장면">
+        <span class="tri"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></span><span class="len">1:29</span>
+      </button>
+    </div>
+  </section>
 
-      <div class="hero-copy">
-        <!-- 1 -->
-        <div class="hero-line" data-line="0">
-          <span class="kicker"><span class="dot"></span> 채용을 위한 AI 활용 역량평가 · 2026</span>
-          <h1>AI 잘 쓰는 인재 검증을 위한<br><span class="em">국내 최초 작업형 AI 역량평가</span></h1>
-          <div class="row"><a class="btn btn-g" href="#film" data-film>▶ 90초 영상 보기</a></div>
+  <section class="wrap info" id="common">
+    <div class="over">왜 필요한가</div>
+    <h2>AI 활용력은 특정 직무가 아니라,<br>이제 모든 직무의 공통역량입니다.</h2>
+    <p class="text">개발자만의 이야기가 아닙니다. 기획서를 쓰고, 데이터를 보고, 반복 업무를 줄이는 — 이미 <b>모든 직무가 AI로 일합니다.</b> 자기 분야에서 생성형 AI로 <b>실제 성과를 내는 사람</b>, 그가 진짜 AI 인재입니다.</p>
+    <dl class="rows two"><div><dt class="k">기획 · 전략</dt><dd class="d">자료 조사·요약, 기획서 초안, 시장 분석</dd></div><div><dt class="k">마케팅</dt><dd class="d">콘텐츠·카피·이미지, 캠페인 데이터 분석</dd></div><div><dt class="k">인사 · 총무</dt><dd class="d">규정 검토, 문서 자동화, 지원서 정리</dd></div><div><dt class="k">재무 · 회계</dt><dd class="d">데이터 집계·검증, 반복 정산 자동화</dd></div><div><dt class="k">영업</dt><dd class="d">제안서·견적서, 고객 데이터 정리</dd></div><div><dt class="k">디자인 · 콘텐츠</dt><dd class="d">카드뉴스·인포그래픽·매거진 제작</dd></div><div><dt class="k">데이터 · 분석</dt><dd class="d">엑셀·파이썬 분석, 리포트 자동화</dd></div><div><dt class="k">운영 · CS</dt><dd class="d">반복 업무 자동화, 문의 처리</dd></div></dl>
+    <p class="close">직무는 달라도, AI로 일을 끝내는 힘은 하나의 공통역량입니다.<br>그래서 채용에서 바로 이 역량을 봐야 합니다.</p>
+  </section>
+
+  <section class="wrap info" id="problem">
+    <div class="over">지금 채용의 빈틈</div>
+    <h2>이제 채용은 “AI를 얼마나 잘 쓰는가”를 봅니다.</h2>
+    <p class="text">문서·데이터·자동화 — 같은 일을 누군가는 하루, 누군가는 10분에 끝냅니다. 차이는 AI를 아는 게 아니라 <b>AI로 업무를 끝까지 작동시키는 힘</b>에서 납니다. 그런데 이 힘을 <b>이력서 한 줄·면접 몇 마디로는 검증할 수 없습니다.</b></p>
+    <div class="cols">
+      <div><h3>자격증·경력은 신호가 약하다</h3><p>“프롬프트 잘 씁니다”는 누구나 말합니다. 실제로 결과물을 만들어내는지는 다른 문제입니다.</p></div>
+      <div><h3>이론 지식 ≠ 업무 성과</h3><p>토큰·RAG를 안다고 일을 잘하는 게 아닙니다. 채용이 알고 싶은 건 <b>산출물</b>입니다.</p></div>
+      <div><h3>그래서 “작업형”으로 잰다</h3><p>자료를 주고 “AI로 이 업무를 끝내보라” — 실제 수행을 채점 가능한 형태로 측정합니다.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap info" id="signal">
+    <div class="over">언론이 전한 흐름</div>
+    <h2>이미 시장은 그렇게 뽑고 있습니다.</h2>
+    <p class="text">2026년, 대기업 채용의 기준이 눈앞에서 바뀌고 있습니다. <b>기아·HD현대·포스코DX</b>가 올해 AI 능력 평가 전형을 도입했고, SK하이닉스는 자기소개서부터 AI 활용을 봅니다. 남은 질문은 하나 — <b>그 “AI 잘 쓰는 힘”을 무엇으로 검증할 것인가.</b></p>
+    <div class="rows news"><a href="https://news.skhynix.co.kr/ai-talent-recruit-2026/" target="_blank" rel="noopener"><span class="src">SK하이닉스 뉴스룸</span><span><span class="k">‘AI 시대 실력 중심’, 신입 채용 학력 제한 전면 철폐</span><span class="d">스펙이 아니라 실제로 AI를 써서 성과를 내는가를 본다.</span></span><span class="go">기사 보기 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7 M8 7h9v9"/></svg></span></a><a href="https://www.hankyung.com/article/2026081159401" target="_blank" rel="noopener"><span class="src">한국경제</span><span><span class="k">네이버·카카오, 공채 관례 깨고 ‘AI 인재’ 수시 채용</span><span class="d">정기 공채의 시대가 저물고, 역량 중심 상시 채용으로.</span></span><span class="go">기사 보기 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7 M8 7h9v9"/></svg></span></a><a href="https://www.sedaily.com/article/20058432" target="_blank" rel="noopener"><span class="src">서울경제</span><span><span class="k">‘AI’ 채용 공고 전년比 70%↑ … IT 넘어 전 산업으로</span><span class="d">개발 직군만의 이야기가 아니다. 모든 직무의 공통역량.</span></span><span class="go">기사 보기 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7 M8 7h9v9"/></svg></span></a><a href="https://www.hankyung.com/article/202607216253i" target="_blank" rel="noopener"><span class="src">한국경제 칼럼</span><span><span class="k">‘문송합니다’ 공식 깨고 “AI 잘 쓰는 인재”를 찾는다</span><span class="d">전공이 아니라, AI로 일을 끝내는 사람이 뽑힌다.</span></span><span class="go">기사 보기 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7 M8 7h9v9"/></svg></span></a><a href="https://www.youtube.com/watch?v=BKWHxxlNwDI" target="_blank" rel="noopener"><span class="src">KBS 뉴스 · 영상</span><span><span class="k">“대기업 채용 싹 바뀌었다” … 시험지는 없고 AI가 파트너</span><span class="d">모니터가 시험지, 생성형 AI가 파트너. 채점도 AI로 S~D 등급.</span></span><span class="go">영상 보기 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7 M8 7h9v9"/></svg></span></a></div>
+    <p style="margin-top:16px"><small>출처 — KBS 뉴스 · SK하이닉스 뉴스룸 · 한국경제 · 서울경제 (2026) · 누르면 원문으로 이동합니다</small></p>
+    <p class="close">기업들은 이미 “누가 AI를 더 잘 쓰는 사람인가”를 묻기 시작했습니다.<br>우리는 그 질문에 채점 가능한 답을 만듭니다.</p>
+  </section>
+
+  <section class="wrap info" id="measure">
+    <div class="over">무엇을 측정하나</div>
+    <h2>정답만 채점하지 않습니다. AI를 쓰는 과정까지 봅니다.</h2>
+    <p class="text">“문제”가 먼저가 아니라 <b>“측정할 역량”이 먼저</b>입니다. 문항은 회차마다 바뀌어도, 재는 역량은 같습니다. 모든 과제는 지원자가 범용 AI로 <b>실제 산출물</b>을 만들어 제출하는 방식입니다.</p>
+    <div class="cols">
+      <div><h3 class="between">문서 · 콘텐츠 <small>30%</small></h3><p>자료 요약·검토·양식 변환, 카드뉴스·인포그래픽·매거진(HTML·PDF) 제작.</p><p class="fit">기획 · 마케팅 · 인사 · 홍보 — <b>보고서·기획서·콘텐츠를 빠르게 만드는 힘</b></p></div>
+      <div><h3 class="between">데이터 분석 <small>30%</small></h3><p>엑셀·파워셸·파이썬으로 정제·집계·분석. 답이 수치로 떨어져 자동채점됩니다.</p><p class="fit">구매 · 재무 · 영업 · 기획 — <b>엑셀·데이터분석으로 근거 있게 판단하는 힘</b></p></div>
+      <div><h3 class="between">업무 자동화 · 서비스 <small>30%</small></h3><p>PowerShell·VBA·Python·JS로 업무 자동화, 웹/앱 산출물(바이브코딩).</p><p class="fit">운영 · CS · 총무 · 현업 개발지망 — <b>반복 업무를 자동화하고 도구를 직접 만드는 힘</b></p></div>
+    </div>
+    <div class="between" style="margin-top:22px"><small>이론 10% · 객관식과 단답형으로 기초 지식을 확인합니다.</small><a class="textlink" href="/demo/admin/report/ds12" data-open="report">6개 역량 프로파일 보기 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12H20 M13 5L20 12L13 19"/></svg></a></div>
+    <ol class="rows comp"><li><span class="n">01</span><span class="k">자기주도 과업완수 역량</span><span class="d">낯선 업무도 AI로 익혀 끝까지 완결하는 <b>학습민첩성·실행력</b></span></li><li><span class="n">02</span><span class="k">과업 구조화 역량</span><span class="d">자료·규정·조건을 정리해 정확한 수행을 끌어내는 <b>문제정의·맥락설계</b></span></li><li><span class="n">03</span><span class="k">업무 자동화 역량</span><span class="d">반복 업무를 도구로 잇고 흐름을 개선하는 <b>프로세스 혁신력</b></span></li><li><span class="n">04</span><span class="k">산출물 재현·변환 역량</span><span class="d">목표 결과물을 규격에 맞춰 재현·형식변환하는 <b>정밀성·재현성</b></span></li><li><span class="n">05</span><span class="k">비판적 검증 역량</span><span class="d">결과를 근거·수치와 대조해 오류를 잡아내는 <b>비판적 사고·품질관리</b></span></li><li><span class="n">06</span><span class="k">전략기획·커뮤니케이션 역량</span><span class="d">AI로 전략·기획을 세우고 납득되게 전달하는 <b>전략적 사고·설득</b></span></li></ol>
+    <p style="margin-top:16px"><small>6개 역량은 민간·공공 공통이며, 섹터·직무에 따라 시나리오와 실습파일만 달라집니다. AI 리터러시(기초 진단)는 개념·상식을 가볍게 확인합니다.</small></p>
+    <p class="close">지원자가 AI에 어떤 프롬프트를 던졌는지, 어떻게 대화를 이어가며 결과를 다듬었는지<br>대화 기록을 함께 남겨 산출물과 활용 과정을 같이 평가합니다.</p>
+  </section>
+
+  <section class="info alt" id="who">
+    <div class="wrap">
+      <div class="split">
+        <div><div class="over">누가 만들었나</div><h2 style="font-size:34px">국가 AI챔피언 인증체계를 설계한<br>바로 그 협회가 만든 채용 역량평가입니다.</h2></div>
+        <div class="credentials">
+          <div><b>600+</b><span>교육·자문 참여 기관<br>(대기업·대학·공공)</span></div>
+          <div><b>2023–2026</b><span>행정안전부 AI·데이터분석<br>전문인재 주임교수</span></div>
+          <div><b>63개 과정</b><span>2025년 한 해 출강</span></div>
         </div>
-        <!-- 2 -->
-        <div class="hero-line" data-line="1">
-          <p class="h1">“AI 잘 씁니다”를<br><span class="em">채용에서 검증</span>합니다.</p>
-          <p class="lead2">이력서 한 줄·면접 몇 마디로는 알 수 없습니다.<br class="brk">
-            지원자가 <b>실제 업무를 생성형 AI로 끝까지 해내는지</b>, 작업형 과제로 직접 봅니다.</p>
-        </div>
-        <!-- 3 -->
-        <div class="hero-line" data-line="2">
-          <p class="h1">국가 <span class="em">AI 챔피언 인증체계</span>를<br>설계한 전문가들이 만들었습니다.</p>
-          <p class="lead2">행정안전부 국가 AI역량강화 체계와 AI챔피언 인증을 설계·검증해 온
-            <b>한국데이터사이언티스트협회(CDSA)</b>가, 그 방법론을 채용용으로 다시 세웠습니다.</p>
-        </div>
-        <!-- 4 : 마무리 + CTA -->
-        <div class="hero-line" data-line="3">
-          <p class="h1">그래서, <span class="em">뽑기 전에 검증</span>합니다.</p>
-          <p class="lead2">점수가 아니라 <b>6축 역량 프로파일</b>로 — 누구를 어디에 배치할지까지.</p>
-          <div class="row">
-            <a class="btn btn-p" href="https://app.ai-hrd.com/demo">응시 화면 미리보기 →</a>
-            <a class="btn btn-g" href="#measure">무엇을 측정하는지 보기</a>
+      </div>
+      <div class="who-more">
+        <p>개인이 아니라 <b>협회가 책임지는 평가</b>입니다. 행정안전부의 국가 AI역량강화 체계와 AI챔피언 인증을 설계·검증해 온 <b>한국데이터사이언티스트협회(CDSA)</b>가, 그 방법론을 민간 채용용으로 다시 만들었습니다. 대표 신성진(행정안전부 AI데이터분석 전문인재 주임교수, 2023–2026).</p>
+        <div>
+          <ul><li>자문 · 과기정통부 · 국민권익위 · 식약처 · 인사혁신처</li><li>현장 협업 · 삼성전자 · 카카오엔터 · LG · 한진그룹</li></ul>
+          <div class="links">
+            <a class="textlink" href="https://search.naver.com/search.naver?query=한국데이터사이언티스트협회" target="_blank" rel="noopener">네이버에서 협회 검색 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7 M8 7h9v9"/></svg></a>
+            <a class="textlink" href="https://www.google.com/search?q=한국데이터사이언티스트협회" target="_blank" rel="noopener">구글에서 검색 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7 M8 7h9v9"/></svg></a>
+            <a class="textlink" href="https://cdsa.kr" target="_blank" rel="noopener">cdsa.kr <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7 M8 7h9v9"/></svg></a>
           </div>
         </div>
       </div>
-
-      <div class="hero-scroll-hint" id="scrollHint"><span>스크롤</span><span class="mouse"></span></div>
+      <p class="quote">“특정 AI 사용법이 아니라, 내 업무를 이해하고 필요한 도구를 직접 만들고 연결하고 자동화하는 것 — 기술보다 업무 성과와 비즈니스의 변화를 먼저 봅니다.”</p>
+      <p style="margin-top:12px"><small>이 평가가 지원자에게서 찾는 것도 정확히 그것입니다.</small></p>
     </div>
   </section>
 
-  <!-- 소개 영상 -->
-  <section class="film" id="film" aria-label="AI-HRD 소개 영상">
-    <div class="wrap">
-      <div class="film-head">
-        <span class="eyebrow">90초 영상</span>
-        <h2 class="sec">누가 그냥 보낼 사람이고, 누가 <span class="g-cool">멈출 사람</span>일까요?</h2>
-        <p class="lead">AI가 쓴 안내문에 틀린 숫자가 하나 있습니다. 지원자가 그 숫자를 찾아내는지, 실제 응시 화면으로 보여드립니다.</p>
-      </div>
-      <div class="film-box" id="filmBox">
-        <button class="film-play" type="button" aria-label="AI-HRD 소개 영상 재생 (1분 29초)">
-          <img src="/film-poster.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="면접관이 똑같이 'AI 잘 씁니다'라고 적힌 지원서 두 장을 들고 있는 장면">
-          <span class="tri"><svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></span>
-          <span class="len">1:29</span>
-        </button>
-      </div>
-      <p class="film-note">영상 속 회사·지원자·점수는 예시 데이터이고, 이야기 장면의 인물과 장소는 AI로 만들었습니다.</p>
+  <section class="wrap info" id="diff">
+    <div class="over">차별점</div>
+    <h2>뻔한 AI 시험과 무엇이 다른가</h2>
+    <div class="cols">
+      <div><h3>범용 도구 그대로</h3><p>지원자가 실무에서 쓸 ChatGPT·Claude·Gemini로 평가합니다. 특정 벤더에 종속되지 않습니다.</p></div>
+      <div><h3>자동채점되는 작업형</h3><p>작업(파이썬 분석)인데 답이 수치·단답으로 떨어지게 설계 — 엄밀함과 대규모 채점을 동시에.</p></div>
+      <div><h3>문제가 아니라 역량 리포트</h3><p>채용담당자가 받는 건 점수가 아니라 <b>6축 역량 프로파일</b>. 누구를 어디에 배치할지 보입니다.</p></div>
     </div>
   </section>
 
-  <!-- PROOF STRIP -->
-  <section class="proof">
-    <div class="wrap">
-      <div class="proof-head">
-        <span class="eyebrow" style="color:var(--gold)">Why us</span>
-        <h2 class="sec">AI 교육·AI 역량체계를 <span class="g-cool">검증해 온 전문가들</span>이 설계했습니다.</h2>
-        <p class="lead">누가 만드느냐가 평가의 신뢰를 결정합니다. 국가 AI역량강화 체계와 AI챔피언 인증을
-          <b>직접 설계·검증한 이력</b>이, 이 채용 역량평가의 근거입니다.</p>
-      </div>
-      <div class="stats">
-        <div class="stat"><div class="n"><b>600+</b></div><div class="k">교육·자문 참여 기관 (대기업·대학·공공)</div></div>
-        <div class="stat"><div class="n">국가 <b>AI역량</b> 설계</div><div class="k">행정안전부 AI역량강화 체계·AI챔피언 평가 설계·검증</div></div>
-        <div class="stat"><div class="n">2023–2026</div><div class="k">행정안전부 AI·데이터분석 전문인재 주임교수</div></div>
-        <div class="stat"><div class="n">63개 과정</div><div class="k">2025년 한 해 출강 (현장 검증된 커리큘럼)</div></div>
-      </div>
+  <section class="wrap info" id="pricing">
+    <div class="over">요금제 · 상품 안내</div>
+    <h2>응시 인원에 맞게 선택하세요.</h2>
+    <p class="text">요금은 <b>응시 인원(seat) 기준</b>입니다. 기본 포함 인원까지는 정액, <b>초과분은 1인당 추가 과금</b>돼 채용 규모에 맞게 늘어납니다. 정기결제 없이 <b>응시권(1인당 25,000원)</b>만 필요한 수량만큼 1회 결제로 구매할 수도 있습니다. 표시 금액은 부가세 별도이며, 결제·세금계산서 등 자세한 조건은 도입 문의 시 안내드립니다.</p>
+    <div class="cols price">
+      <div><h3>Free 파일럿</h3><b class="p">0원</b><div class="tax"></div>
+        <ul><li>문제은행 기본 이용 · 기본 역량 리포트</li><li><b>응시 5명까지 무료</b></li><li>초과 응시 불가 (유료 전환 필요)</li></ul>
+        <a class="btn" href="https://app.ai-hrd.com/login">무료로 시작</a></div>
+      <div><h3>Pro</h3><b class="p">290,000원 <small>/ 월</small></b><div class="tax">부가세 포함 319,000원 · 카드 정기결제</div>
+        <ul><li><b>응시 10명 포함</b> · 초과 시 <b>1인당 25,000원</b></li><li>AI 문항 생성 · 프롬프트/대화 로그 분석</li><li>실시간 감독 · 화면 녹화</li><li>6축 역량 프로파일 리포트 · 이메일 지원</li><li><b>1개월 단위 정기결제(자동 갱신)</b> · 제공기간 결제일로부터 1개월 · 언제든 해지</li></ul>
+        <a class="btn blue" href="https://app.ai-hrd.com/admin/billing">구독하기</a></div>
+      <div><h3>Enterprise</h3><b class="p">맞춤 견적</b><div class="tax"></div>
+        <ul><li>대량 응시 <b>정액 패키지</b> · 인당 단가 인하</li><li>SSO · 보안심사 대응</li><li>맞춤 역량체계 설계 · 전용 지원</li></ul>
+        <a class="btn" href="#contact" data-inquiry>도입 문의</a></div>
     </div>
+    <p class="fine">※ 응시 1명 = 시험 1회 응시 기준. Pro 는 <b>로그인 → 구독·결제</b> 화면에서 카드를 등록하면 바로 결제되며, 결제일로부터 1개월간 제공되고 매월 같은 날 자동 갱신됩니다(언제든 해지). 초과 응시료는 월말 세금계산서로 별도 청구합니다. 회원가입 후 조직 승인이 필요합니다. 50명 이상 대량 응시·연간 계약은 인당 단가를 낮춘 별도 견적으로 안내드립니다.</p>
   </section>
-
-  <!-- COMMON COMPETENCY -->
-  <section class="band" id="common">
-    <div class="wrap">
-      <span class="eyebrow" style="color:var(--cyan)">Why it matters</span>
-      <h2 class="sec">AI 활용력은 특정 직무가 아니라,<br>이제 <span class="g-cool">모든 직무의 공통역량</span>입니다.</h2>
-      <p class="lead">개발자만의 이야기가 아닙니다. 기획서를 쓰고, 데이터를 보고, 반복 업무를 줄이는 —
-        이미 <b>모든 직무가 AI로 일합니다.</b> 자기 분야에서 생성형 AI로 <b>실제 성과를 내는 사람</b>,
-        그가 진짜 AI 인재입니다.</p>
-      <div class="roles">
-        <div class="role"><div class="r">기획 · 전략</div><div class="e">자료 조사·요약, 기획서 초안, 시장 분석</div></div>
-        <div class="role"><div class="r">마케팅</div><div class="e">콘텐츠·카피·이미지, 캠페인 데이터 분석</div></div>
-        <div class="role"><div class="r">인사 · 총무</div><div class="e">규정 검토, 문서 자동화, 지원서 정리</div></div>
-        <div class="role"><div class="r">재무 · 회계</div><div class="e">데이터 집계·검증, 반복 정산 자동화</div></div>
-        <div class="role"><div class="r">영업</div><div class="e">제안서·견적서, 고객 데이터 정리</div></div>
-        <div class="role"><div class="r">디자인 · 콘텐츠</div><div class="e">카드뉴스·인포그래픽·매거진 제작</div></div>
-        <div class="role"><div class="r">데이터 · 분석</div><div class="e">엑셀·파이썬 분석, 리포트 자동화</div></div>
-        <div class="role"><div class="r">운영 · CS</div><div class="e">반복 업무 자동화, 문의 처리</div></div>
-      </div>
-      <div class="punch">직무는 달라도, <span class="hl">AI로 일을 끝내는 힘</span>은 하나의 공통역량입니다.<br>그래서 채용에서 바로 이 역량을 봐야 합니다.</div>
-    </div>
-  </section>
-
-  <!-- WHY -->
-  <section class="band" id="why">
-    <div class="wrap">
-      <span class="eyebrow" style="color:var(--hot)">The problem</span>
-      <h2 class="sec">이제 채용은 <span class="g-warm">“AI를 얼마나 잘 쓰는가”</span>를 봅니다.</h2>
-      <p class="lead">문서·데이터·자동화 — 같은 일을 누군가는 하루, 누군가는 10분에 끝냅니다.
-        차이는 AI를 아는 게 아니라 <b>AI로 업무를 끝까지 작동시키는 힘</b>에서 납니다.
-        그런데 이 힘을 <b>이력서 한 줄·면접 몇 마디로는 검증할 수 없습니다.</b></p>
-      <div class="why-list">
-        <div class="w"><div class="h">자격증·경력은 신호가 약하다</div><div class="p">“프롬프트 잘 씁니다”는 누구나 말합니다. 실제로 결과물을 만들어내는지는 다른 문제입니다.</div></div>
-        <div class="w"><div class="h">이론 지식 ≠ 업무 성과</div><div class="p">토큰·RAG를 안다고 일을 잘하는 게 아닙니다. 채용이 알고 싶은 건 <b>산출물</b>입니다.</div></div>
-        <div class="w"><div class="h">그래서 “작업형”으로 잰다</div><div class="p">자료를 주고 “AI로 이 업무를 끝내보라” — 실제 수행을 채점 가능한 형태로 측정합니다.</div></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- MARKET SIGNAL (언론 속 흐름 · 트럼프카드 덱) -->
-  <section class="band" id="signal">
-    <div class="wrap">
-      <span class="eyebrow" style="color:var(--violet)">Market signal</span>
-      <h2 class="sec">이미 시장은 <span class="g-cool">그렇게 뽑고</span> 있습니다.</h2>
-      <p class="lead">2026년, 대기업 채용의 기준이 눈앞에서 바뀌고 있습니다. <b style="color:var(--ink)">기아·HD현대·포스코DX</b>가
-        올해 AI 능력 평가 전형을 도입했고, SK하이닉스는 자기소개서부터 AI 활용을 봅니다. 남은 질문은 하나 —
-        <b style="color:var(--ink)">그 “AI 잘 쓰는 힘”을 무엇으로 검증할 것인가.</b></p>
-
-      <div class="deck-wrap">
-        <div class="deck" id="newsDeck">
-          <a class="news-card" href="https://news.skhynix.co.kr/ai-talent-recruit-2026/" target="_blank" rel="noopener">
-            <span class="src"><span class="pip"></span>SK하이닉스 뉴스룸</span>
-            <div class="hl">‘AI 시대 실력 중심’, 신입 채용 학력 제한 전면 철폐</div>
-            <div class="dek">스펙이 아니라 실제로 AI를 써서 성과를 내는가를 본다.</div>
-            <span class="go">기사 보기 →</span>
-          </a>
-          <a class="news-card" href="https://www.hankyung.com/article/2026081159401" target="_blank" rel="noopener">
-            <span class="src"><span class="pip"></span>한국경제</span>
-            <div class="hl">네이버·카카오, 공채 관례 깨고 ‘AI 인재’ 수시 채용</div>
-            <div class="dek">정기 공채의 시대가 저물고, 역량 중심 상시 채용으로.</div>
-            <span class="go">기사 보기 →</span>
-          </a>
-          <a class="news-card" href="https://www.sedaily.com/article/20058432" target="_blank" rel="noopener">
-            <span class="src"><span class="pip"></span>서울경제</span>
-            <div class="hl">‘AI’ 채용 공고 전년比 70%↑ … IT 넘어 전 산업으로</div>
-            <div class="dek">개발 직군만의 이야기가 아니다. 모든 직무의 공통역량.</div>
-            <span class="go">기사 보기 →</span>
-          </a>
-          <a class="news-card" href="https://www.hankyung.com/article/202607216253i" target="_blank" rel="noopener">
-            <span class="src"><span class="pip"></span>한국경제 칼럼</span>
-            <div class="hl">‘문송합니다’ 공식 깨고 “AI 잘 쓰는 인재”를 찾는다</div>
-            <div class="dek">전공이 아니라, AI로 일을 끝내는 사람이 뽑힌다.</div>
-            <span class="go">기사 보기 →</span>
-          </a>
-          <a class="news-card" href="https://www.youtube.com/watch?v=BKWHxxlNwDI" target="_blank" rel="noopener">
-            <span class="vtag">▶ 영상</span>
-            <span class="src"><span class="pip"></span>KBS 뉴스</span>
-            <div class="hl">“대기업 채용 싹 바뀌었다” … 시험지는 없고 AI가 파트너</div>
-            <div class="dek">모니터가 시험지, 생성형 AI가 파트너. 채점도 AI로 S~D 등급.</div>
-            <span class="go">영상 보기 →</span>
-          </a>
-        </div>
-      </div>
-      <p class="deck-src">출처 — KBS 뉴스 · SK하이닉스 뉴스룸 · 한국경제 · 서울경제 (2026) · 카드를 누르면 원문으로 이동합니다</p>
-
-      <p class="punch" style="margin-top:36px">기업들은 이미 <span class="hl">“누가 AI를 더 잘 쓰는 사람인가”</span>를 묻기 시작했습니다.<br>
-        우리는 그 질문에 <b>채점 가능한 답</b>을 만듭니다.</p>
-    </div>
-  </section>
-
-  <!-- MEASURE -->
-  <section class="band" id="measure" style="background:linear-gradient(180deg,var(--bg2),var(--bg))">
-    <div class="wrap">
-      <span class="eyebrow" style="color:var(--lime)">What we measure</span>
-      <h2 class="sec"><span class="g-cool">3개 작업형 영역</span> + 6개 역량 프로파일</h2>
-      <p class="lead">“문제”가 먼저가 아니라 <b>“측정할 역량”이 먼저</b>입니다. 문항은 회차마다 바뀌어도, 재는 역량은 같습니다.
-        모든 과제는 지원자가 범용 AI로 <b>실제 산출물</b>을 만들어 제출하는 방식입니다.</p>
-
-      <div class="grid g3">
-        <div class="card"><div class="num">30%</div><div class="ico">📝</div>
-          <h3>문서 · 콘텐츠</h3>
-          <p>자료 요약·검토·양식 변환, 카드뉴스·인포그래픽·매거진(HTML·PDF) 제작.</p>
-          <div class="tags"><span class="tag">컨텍스트 설계</span><span class="tag">검증</span><span class="tag">표현</span></div>
-          <div class="fit"><span class="fl">이런 직무에 강함</span> 기획 · 마케팅 · 인사 · 홍보 — <b>보고서·기획서·콘텐츠를 빠르게 만드는 힘</b></div>
-        </div>
-        <div class="card"><div class="num">30%</div><div class="ico">📊</div>
-          <h3>데이터 분석</h3>
-          <p>엑셀·파워셸·파이썬으로 정제·집계·분석. <b>답이 수치로 떨어져 자동채점</b>되는 최고의 작업형.</p>
-          <div class="tags"><span class="tag">데이터 판단</span><span class="tag">도구 조합</span><span class="tag">검증</span></div>
-          <div class="fit"><span class="fl">이런 직무에 강함</span> 구매 · 재무 · 영업 · 기획 — <b>엑셀·데이터분석으로 근거 있게 판단하는 힘</b></div>
-        </div>
-        <div class="card"><div class="num">30%</div><div class="ico">⚙️</div>
-          <h3>업무 자동화 · 서비스</h3>
-          <p>PowerShell·VBA·Python·JS로 업무 자동화, 웹/앱 산출물(바이브코딩).</p>
-          <div class="tags"><span class="tag">도구 조합</span><span class="tag">구현</span><span class="tag">경계 도전</span></div>
-          <div class="fit"><span class="fl">이런 직무에 강함</span> 운영 · CS · 총무 · 현업 개발지망 — <b>반복 업무를 자동화하고 도구를 직접 만드는 힘</b></div>
-        </div>
-      </div>
-      <p class="lead" style="margin-top:18px;font-size:14px;color:var(--faint)">＋ 이론 10% — 가벼운 자동채점 스크리닝</p>
-
-      <div style="margin-top:40px">
-        <span class="eyebrow">6 Competencies</span>
-        <div class="comp">
-          <div class="c"><div class="t"><span class="k">01</span>자기주도 과업완수 역량</div><div class="d">낯선 업무도 AI로 익혀 끝까지 완결하는 <b>학습민첩성·실행력</b></div></div>
-          <div class="c"><div class="t"><span class="k">02</span>과업 구조화 역량</div><div class="d">자료·규정·조건을 정리해 정확한 수행을 끌어내는 <b>문제정의·맥락설계</b></div></div>
-          <div class="c"><div class="t"><span class="k">03</span>업무 자동화 역량</div><div class="d">반복 업무를 도구로 잇고 흐름을 개선하는 <b>프로세스 혁신력</b></div></div>
-          <div class="c"><div class="t"><span class="k">04</span>산출물 재현·변환 역량</div><div class="d">목표 결과물을 규격에 맞춰 재현·형식변환하는 <b>정밀성·재현성</b></div></div>
-          <div class="c"><div class="t"><span class="k">05</span>비판적 검증 역량</div><div class="d">결과를 근거·수치와 대조해 오류를 잡아내는 <b>비판적 사고·품질관리</b></div></div>
-          <div class="c"><div class="t"><span class="k">06</span>전략기획·커뮤니케이션 역량</div><div class="d">AI로 전략·기획을 세우고 납득되게 전달하는 <b>전략적 사고·설득</b></div></div>
-        </div>
-        <p class="lead" style="margin-top:16px;font-size:14px;color:var(--faint)">＋ AI 리터러시(기초 진단) — 개념·상식을 객관식·단답으로 가볍게 스크리닝. 6개 역량은 <b>민간·공공 공통</b>이며, 섹터·직무에 따라 시나리오와 실습파일만 달라집니다.</p>
-      </div>
-
-      <div class="proc">
-        <span class="eyebrow" style="color:var(--cyan)">Process, not just answer</span>
-        <h3 class="proch">정답만 채점하지 않습니다. <span class="g-cool">AI를 쓰는 과정</span>까지 봅니다.</h3>
-        <p class="lead">지원자가 AI에 <b>어떤 프롬프트를 던졌는지</b>, 어떻게 <b>대화를 이어가며 결과를 다듬었는지</b> —
-          프롬프트·대화 로그를 함께 기록해 <b>산출물 + 활용 과정</b>을 같이 평가합니다. 결과가 같아도, 거기까지 가는 방식이 실력을 가릅니다.</p>
-        <div class="tags">
-          <span class="tag">프롬프트 로그</span><span class="tag">대화 흐름</span><span class="tag">시도·수정 과정</span><span class="tag">산출물 + 과정 동시 평가</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- WHO -->
-  <section class="band cred" id="who">
-    <div class="wrap">
-      <span class="eyebrow" style="color:var(--violet)">Who built it</span>
-      <h2 class="sec"><span class="g-cool">국가 AI챔피언 인증체계</span>를 설계한<br>바로 그 협회가 만든 채용 역량평가입니다.</h2>
-      <p class="lead">개인이 아니라 <b>협회가 책임지는 평가</b>입니다. <b>행정안전부</b>의 국가 AI역량강화 체계와 AI챔피언 인증을 설계·검증해 온
-        <b>한국데이터사이언티스트협회(CDSA)</b>가, 그 방법론을 민간 채용용으로 다시 만들었습니다.</p>
-      <div class="cred-card">
-        <div class="who">
-          <div class="avatar">◈</div>
-          <div>
-            <div class="nm">한국데이터사이언티스트협회 (CDSA)</div>
-            <div class="rl">AI·데이터 역량 교육·인증 전문 협회 · 대표 신성진(행정안전부 AI데이터분석 전문인재 주임교수, 2023–2026)</div>
-          </div>
-        </div>
-        <div class="chips">
-          <span class="chip"><b>행정안전부</b> 국가 AI역량강화 체계·AI챔피언 인증 설계·검증</span>
-          <span class="chip"><b>600+</b> 교육 기관 · 2025년 63개 과정</span>
-          <span class="chip">자문 · <b>과기정통부 · 국민권익위 · 식약처 · 인사혁신처</b></span>
-          <span class="chip">현장 협업 · <b>삼성전자 · 카카오엔터 · LG · 한진그룹</b></span>
-        </div>
-        <div class="verify">
-          <span class="vlabel">직접 확인해 보세요 →</span>
-          <a class="btn-v" href="https://search.naver.com/search.naver?query=한국데이터사이언티스트협회" target="_blank" rel="noopener">네이버에서 ‘한국데이터사이언티스트협회’ 검색</a>
-          <a class="btn-v" href="https://www.google.com/search?q=한국데이터사이언티스트협회" target="_blank" rel="noopener">구글에서 검색</a>
-          <a class="btn-v" href="https://cdsa.kr" target="_blank" rel="noopener">cdsa.kr 바로가기 ↗</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- PHILOSOPHY -->
-  <section class="band philo">
-    <div class="wrap">
-      <p class="quote">“특정 AI 사용법이 아니라, <span class="hl">내 업무를 이해하고 필요한 도구를 직접 만들고 연결하고 자동화</span>하는 것 — 기술보다 <span class="hl">업무 성과와 비즈니스의 변화</span>를 먼저 봅니다.”</p>
-      <p class="by">— 이 평가가 지원자에게서 찾는 것도 정확히 그것입니다.</p>
-    </div>
-  </section>
-
-  <!-- DIFF -->
-  <section class="band" id="diff">
-    <div class="wrap">
-      <span class="eyebrow" style="color:var(--hot)">How it's different</span>
-      <h2 class="sec">뻔한 AI 시험과 <span class="g-warm">무엇이 다른가</span></h2>
-      <div class="why-list">
-        <div class="w"><div class="h">범용 도구 그대로</div><div class="p">지원자가 실무에서 쓸 ChatGPT·Claude·Gemini로 평가합니다. 특정 벤더에 종속되지 않습니다.</div></div>
-        <div class="w"><div class="h">자동채점되는 작업형</div><div class="p">작업(파이썬 분석)인데 답이 수치·단답으로 떨어지게 설계 — 엄밀함과 대규모 채점을 동시에.</div></div>
-        <div class="w"><div class="h">문제가 아니라 역량 리포트</div><div class="p">채용담당자가 받는 건 점수가 아니라 <b>6축 역량 프로파일</b>. 누구를 어디에 배치할지 보입니다.</div></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- PRICING (상품/요금제) -->
-  <section class="band" id="pricing">
-    <div class="wrap">
-      <span class="eyebrow" style="color:var(--gold)">Pricing</span>
-      <h2 class="sec">요금제 · <span class="g-cool">상품 안내</span></h2>
-      <p class="lead">요금은 <b>응시 인원(seat) 기준</b>입니다. 기본 포함 인원까지는 정액, <b>초과분은 1인당 추가 과금</b>돼 채용 규모에 맞게 늘어납니다.
-        정기결제 없이 <b>응시권(1인당 25,000원)</b>만 필요한 수량만큼 1회 결제로 구매할 수도 있습니다.
-        표시 금액은 부가세 별도이며, 결제·세금계산서 등 자세한 조건은 도입 문의 시 안내드립니다.</p>
-      <div class="plans">
-        <div class="plan">
-          <div class="pname">Free 파일럿</div>
-          <div class="pprice">0<span>원</span></div>
-          <ul>
-            <li>문제은행 기본 이용 · 기본 역량 리포트</li>
-            <li><b>응시 5명까지 무료</b></li>
-            <li>초과 응시 불가 (유료 전환 필요)</li>
-          </ul>
-          <a class="btn btn-g" href="https://app.ai-hrd.com/login">무료로 시작</a>
-        </div>
-        <div class="plan feat">
-          <div class="badge2">가장 인기</div>
-          <div class="pname">Pro</div>
-          <div class="pprice">290,000<span>원 / 월</span></div>
-          <div style="font-size:12.5px;color:var(--mut);margin-top:4px">부가세 포함 319,000원 · 카드 정기결제</div>
-          <ul>
-            <li><b>응시 10명 포함</b> · 초과 시 <b>1인당 25,000원</b></li>
-            <li>AI 문항 생성 · 프롬프트/대화 로그 분석</li>
-            <li>실시간 감독 · 화면 녹화</li>
-            <li>6축 역량 프로파일 리포트 · 이메일 지원</li>
-            <li><b>1개월 단위 정기결제(자동 갱신)</b> · 제공기간 결제일로부터 1개월 · 언제든 해지</li>
-          </ul>
-          <a class="btn btn-p" href="https://app.ai-hrd.com/admin/billing">구독하기</a>
-        </div>
-        <div class="plan">
-          <div class="pname">Enterprise</div>
-          <div class="pprice">맞춤 견적</div>
-          <ul>
-            <li>대량 응시 <b>정액 패키지</b> · 인당 단가 인하</li>
-            <li>SSO · 보안심사 대응</li>
-            <li>맞춤 역량체계 설계 · 전용 지원</li>
-          </ul>
-          <a class="btn btn-g" href="#contact" data-inquiry>도입 문의</a>
-        </div>
-      </div>
-      <p class="pnote">※ 응시 1명 = 시험 1회 응시 기준. Pro 는 <b>로그인 → 구독·결제</b> 화면에서 카드를 등록하면 바로 결제되며,
-        결제일로부터 1개월간 제공되고 매월 같은 날 자동 갱신됩니다(언제든 해지). 초과 응시료는 월말 세금계산서로 별도 청구합니다.
-        회원가입 후 조직 승인이 필요합니다.
-        50명 이상 대량 응시·연간 계약은 인당 단가를 낮춘 별도 견적으로 안내드립니다.</p>
-    </div>
-  </section>
-
-  <!-- CTA -->
-  <section class="band cta-band" id="contact">
-    <div class="wrap">
-      <div class="cta-box">
-        <h2>채용에 <span class="g-cool">AI-HRD</span>를 도입해 보세요.</h2>
-        <p>파일럿 고객사를 모집합니다. 대상 인원과 희망 시기를 알려주시면 맞춰 설계해 드립니다.</p>
-        <div class="row">
-          <a class="btn btn-p" href="#contact" data-inquiry>도입 문의하기</a>
-          <a class="btn btn-g" href="https://app.ai-hrd.com/demo">응시 화면 미리보기</a>
-        </div>
-        <div class="contact">
-          <a href="mailto:sjshin@cdsa.kr">sjshin@cdsa.kr</a> &nbsp;·&nbsp; 010-7107-2047 &nbsp;·&nbsp;
-          <a href="https://cdsa.kr" target="_blank" rel="noopener">cdsa.kr</a> &nbsp;·&nbsp;
-          <a href="https://youtube.com/@workbyax" target="_blank" rel="noopener">YouTube @workbyax</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
 </main>
 
-<footer>
+<footer class="hide-wide" id="contact">
   <div class="wrap">
-    <div class="flinkrow">
-      <a href="#pricing">판매 상품 안내</a>
-      <a href="/terms.html">이용약관</a>
-      <a class="strong" href="/privacy.html">개인정보처리방침</a>
-      <a href="/refund.html">결제 · 환불정책</a>
+    <h2>채용에 AI-HRD를 도입해 보세요.</h2>
+    <p class="p">파일럿 고객사를 모집합니다. 대상 인원과 희망 시기를 알려주시면 맞춰 설계해 드립니다.</p>
+    <div class="actions">
+      <a class="btn" href="#contact" data-inquiry>도입 문의하기 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12H20 M13 5L20 12L13 19"/></svg></a>
+      <a class="btn ghost" href="/demo" data-open="exam">응시 화면 미리보기 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12H20 M13 5L20 12L13 19"/></svg></a>
     </div>
-    <div class="fbiz">
-      <div class="fbrand">사업자 정보</div>
-      <div class="fline">상호명 (주)한국데이터사이언티스트협회 · 대표 신성진 · 사업자등록번호 325-88-02939</div>
-      <div class="fline">통신판매업 신고 2023-서울금천-1275 · 서울특별시 금천구 벚꽃로36길 30 가산 KS타워 6층, 622호 · 전화 010-7107-2047 · 문의 <a href="mailto:sjshin@cdsa.kr">sjshin@cdsa.kr</a></div>
-      <div class="fcopy">© 2026 (주)한국데이터사이언티스트협회. All rights reserved.</div>
+    <div class="contact"><a href="mailto:sjshin@cdsa.kr">sjshin@cdsa.kr</a><span>010-7107-2047</span><a href="https://cdsa.kr" target="_blank" rel="noopener">cdsa.kr</a><a href="https://youtube.com/@workbyax" target="_blank" rel="noopener">YouTube @workbyax</a></div>
+    <div class="foot between">
+      <div>
+        <div class="legal"><a href="#pricing">판매 상품 안내</a><a href="/terms.html">이용약관</a><a class="strong" href="/privacy.html">개인정보처리방침</a><a href="/refund.html">결제 · 환불정책</a></div>
+        <div>상호명 (주)한국데이터사이언티스트협회 · 대표 신성진 · 사업자등록번호 325-88-02939 · 통신판매업 신고 2023-서울금천-1275</div>
+        <div>서울특별시 금천구 벚꽃로36길 30 가산 KS타워 6층, 622호 · 전화 010-7107-2047 · 문의 <a href="mailto:sjshin@cdsa.kr">sjshin@cdsa.kr</a></div>
+        <div>© 2026 (주)한국데이터사이언티스트협회. All rights reserved.</div>
+      </div>
+      <a href="#top" class="row" style="white-space:nowrap">맨 위로 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4 M5 11L12 4L19 11"/></svg></a>
     </div>
   </div>
 </footer>
+</div>
 
 <script>
 (function(){
-  var REDUCE = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var $=function(id){return document.getElementById(id)}, all=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 
-  /* ── 등장 리빌 (fade-up) + 스태거 그리드 ── */
-  var RV = '.card,.role,.comp .c,.why-list .w,.stat,.cred-card,.punch,.quote,'
-         + '.band > .wrap > .eyebrow,.band > .wrap > h2.sec,.band > .wrap > .lead';
-  document.querySelectorAll(RV).forEach(function(el){ el.classList.add('rv'); });
-  // 그리드 자식은 순차 지연(stagger)
-  document.querySelectorAll('.grid.g3,.roles,.comp,.why-list,.stats,.chips').forEach(function(g){
-    Array.prototype.forEach.call(g.children, function(c,i){
-      if(c.classList.contains('rv')) c.style.transitionDelay = (i*70)+'ms';
-    });
+  /* 첫 화면 문구 4장 — 사람이 넘길 때만 바뀐다. 은빛 조형도 그만큼 돈다 */
+  var copies=all('#words .copy'), bars=all('#bars button'), at=0;
+  function slide(i){
+    at=(i+4)%4;
+    copies.forEach(function(c,j){c.hidden=j!==at});
+    bars.forEach(function(b,j){if(j===at)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});
+    $('num').textContent='0'+(at+1);
+    $('knot').style.transform='rotate('+at*38+'deg)';
+  }
+  bars.forEach(function(b,j){b.addEventListener('click',function(){slide(j)})});
+  $('prev').addEventListener('click',function(){slide(at-1)});
+  $('next').addEventListener('click',function(){slide(at+1)});
+
+  /* 제품 미리보기 — 처음엔 실제 화면을 찍은 그림, 만지면 진짜 체험 화면(/demo)으로 바뀐다.
+     체험은 가짜 데이터로만 돌고 운영 데이터베이스에 닿지 않는다. */
+  var SRC={exam:'/demo?embed=1&open=agent',admin:'/demo/admin?embed=1',report:'/demo/admin/report/ds12?embed=1'};
+  var site=$('site'), frame=$('frame'), work=$('work'), view='exam', live={}, touched=false;
+  function fit(){
+    var w=document.documentElement.clientWidth, wide=site.classList.contains('wide');
+    var inner=w<1280?1280*(wide?.98:.88)-2:frame.clientWidth;
+    work.style.transform='scale('+inner/1280+')';
+  }
+  addEventListener('resize',fit); fit();
+  function shot(k){return work.querySelector('[data-shot='+k+']')}
+  function start(k){
+    touched=true;
+    if(live[k]) return;
+    var f=live[k]=document.createElement('iframe');
+    f.src=SRC[k]; f.title=shot(k).getAttribute('aria-label'); f.hidden=k!==view;
+    f.ready=function(){ if(f.done) return; f.done=true; shot(k).classList.add('gone'); shot(k).tabIndex=-1; shot(k).setAttribute('aria-hidden','true'); if(k===view) $('loading').hidden=true; };
+    f.addEventListener('load',function(){setTimeout(f.ready,12000)});
+    work.insertBefore(f,work.firstChild);
+    if(k===view) $('loading').hidden=false;
+  }
+  addEventListener('message',function(e){
+    if(e.origin!==location.origin||!e.data||e.data.type!=='aihrd-demo-ready') return;
+    Object.keys(live).forEach(function(k){if(live[k].contentWindow===e.source) live[k].ready()});
   });
-  var io = new IntersectionObserver(function(es){
-    es.forEach(function(e){
-      if(!e.isIntersecting) return;
-      e.target.classList.add('show');
-      io.unobserve(e.target);
-    });
-  }, {threshold:0.15});
-  document.querySelectorAll('.rv').forEach(function(el){ io.observe(el); });
+  function show(k,go){
+    view=k;
+    all('.tabs button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.open===k))});
+    Object.keys(SRC).forEach(function(n){shot(n).hidden=n!==k; if(live[n]) live[n].hidden=n!==k});
+    if(touched) start(k);
+    $('loading').hidden=!live[k]||!!live[k].done;
+    if(go) $('product').scrollIntoView({block:'start'});
+  }
+  all('[data-open]').forEach(function(b){b.addEventListener('click',function(e){
+    if(e.metaKey||e.ctrlKey) return;
+    e.preventDefault(); show(b.dataset.open,!b.closest('.tabs')); start(view);
+  })});
+  all('.shot').forEach(function(b){b.addEventListener('click',function(){start(b.dataset.shot)})});
+  frame.addEventListener('pointerenter',function(e){if(e.pointerType==='mouse') start(view)});
 
-  /* ── 소개 영상: 누른 뒤에 유튜브를 불러온다 ── */
-  var FILM_ID = 'yoM56Sx6prg', filmBox = document.getElementById('filmBox');
-  function playFilm(){
-    if(!filmBox || filmBox.querySelector('iframe')) return;
-    var f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/' + FILM_ID + '?autoplay=1&rel=0&playsinline=1';
-    f.title = 'AI-HRD 소개 영상';
-    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    f.allowFullscreen = true;
-    f.referrerPolicy = 'strict-origin-when-cross-origin';
-    filmBox.replaceChildren(f);
-    f.focus();
+  /* 크게 보기 */
+  var ex=$('expand');
+  function widen(on){
+    site.classList.toggle('wide',on);
+    var t=on?'전체 페이지로 돌아가기':'화면 확대';
+    ex.title=t; ex.setAttribute('aria-label',t);
+    ex.querySelector('.on').hidden=on; ex.querySelector('.off').hidden=!on;
+    fit(); $('product').scrollIntoView({block:'start',behavior:'instant'});
   }
-  if(filmBox) filmBox.querySelector('.film-play').addEventListener('click', playFilm);
+  ex.addEventListener('click',function(){widen(!site.classList.contains('wide'))});
+  addEventListener('keydown',function(e){if(e.key==='Escape'&&site.classList.contains('wide')) widen(false)});
 
-  /* ── 카운트업 (count-up) — 숫자 스탯 ── */
-  function countUp(el){
-    var txt = el.textContent, m = txt.match(/\d+/);
-    if(!m) return;
-    if(/\d\s*[–-]\s*\d/.test(txt)) return;           // 2023–2026 같은 범위는 제외
-    var target = +m[0], pre = txt.slice(0,m.index), suf = txt.slice(m.index+m[0].length);
-    if(REDUCE){ return; }
-    var t0 = performance.now(), dur = 1200;
-    (function step(now){
-      var t = Math.min(1,(now-t0)/dur), v = Math.round(target*(1-Math.pow(1-t,3)));
-      el.textContent = pre + v + suf;
-      if(t<1) requestAnimationFrame(step);
-    })(t0);
+  /* 소개 영상 — 누른 뒤에 유튜브를 불러온다 */
+  var box=$('film');
+  function play(){
+    if(box.querySelector('iframe')) return;
+    var f=document.createElement('iframe');
+    f.src='https://www.youtube-nocookie.com/embed/yoM56Sx6prg?autoplay=1&rel=0&playsinline=1';
+    f.title='AI-HRD 소개 영상'; f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen=true;
+    f.referrerPolicy='strict-origin-when-cross-origin';
+    box.replaceChildren(f); f.focus({preventScroll:true});
   }
-  var proof = document.querySelector('.proof');
-  if(proof){
-    var pio = new IntersectionObserver(function(es){
-      es.forEach(function(e){
-        if(!e.isIntersecting) return;
-        document.querySelectorAll('.proof .stat .n').forEach(function(n){
-          countUp(n.querySelector('b') || n);
-        });
-        pio.disconnect();
-      });
-    }, {threshold:0.4});
-    pio.observe(proof);
-  }
-
-  /* ── 3D 틸트 (tilt-3d) — 평가영역 카드 마우스 추적 ── */
-  if(!REDUCE){
-    document.querySelectorAll('.grid.g3 .card').forEach(function(card){
-      card.addEventListener('mousemove', function(e){
-        var r = card.getBoundingClientRect();
-        var rx = ((e.clientY-r.top)/r.height - .5) * -9;
-        var ry = ((e.clientX-r.left)/r.width - .5) * 9;
-        card.style.transform = 'rotateX('+rx+'deg) rotateY('+ry+'deg) translateZ(0)';
-      });
-      card.addEventListener('mouseleave', function(){ card.style.transform = ''; });
-    });
-  }
-
-  /* ── 스크롤스크럽 히어로 스토리텔링 ──
-     섹션을 스크롤하는 동안 진행도(0~1)를 구해 카피 4장을 순차로 보여주고,
-     (프레임 시퀀스가 준비되면) 캔버스에 해당 프레임을 그린다. */
-  var scroll = document.querySelector('.hero-scroll');
-  var lines  = Array.prototype.slice.call(document.querySelectorAll('.hero-line'));
-  var bar    = document.getElementById('heroProgress');
-  var hint   = document.getElementById('scrollHint');
-  var cv     = document.getElementById('heroFrames');
-
-  /* 프레임 시퀀스 — /hero-frames/f_0001.jpg … (ffmpeg fps=7 · 1280w). 스크롤 진행도에
-     맞춰 캔버스에 재생. 메모리 절약 위해 데스크톱(≥820px)에서만 로드, 모바일·감속모드는
-     오로라 배경으로 폴백. */
-  var FRAMES = { count:106, path:function(i){ return '/hero-frames/f_'+String(i+1).padStart(4,'0')+'.jpg'; } };
-  var useFrames = !!cv && FRAMES.count>0 && innerWidth>=820 && !REDUCE;
-  var imgs = [], imgsReady = 0, ctx = cv && cv.getContext ? cv.getContext('2d') : null;
-  function sizeCanvas(){ if(!cv) return; cv.width = cv.offsetWidth*Math.min(2,devicePixelRatio||1); cv.height = cv.offsetHeight*Math.min(2,devicePixelRatio||1); }
-  function drawFrame(i){
-    if(!ctx || !imgs[i] || !imgs[i].complete || !imgs[i].naturalWidth) return;
-    var im=imgs[i], cw=cv.width, ch=cv.height, s=Math.max(cw/im.naturalWidth, ch/im.naturalHeight);
-    var w=im.naturalWidth*s, h=im.naturalHeight*s;
-    ctx.clearRect(0,0,cw,ch); ctx.drawImage(im,(cw-w)/2,(ch-h)/2,w,h);
-  }
-  if(useFrames){
-    sizeCanvas(); addEventListener('resize', function(){ sizeCanvas(); render(); }, {passive:true});
-    for(var fi=0;fi<FRAMES.count;fi++){ (function(k){ var im=new Image();
-      im.onload=function(){ imgsReady++; if(imgsReady===1){ cv.classList.add('on'); drawFrame(0);} };
-      im.src=FRAMES.path(k); imgs[k]=im; })(fi); }
-  }
-
-  function render(){
-    if(!scroll) return;
-    var r = scroll.getBoundingClientRect();
-    var total = scroll.offsetHeight - innerHeight;
-    var p = total>0 ? Math.min(1, Math.max(0, -r.top/total)) : 0;   // 진행도 0~1
-    if(bar) bar.style.width = (p*100)+'%';
-    if(hint) hint.style.opacity = p>0.04 ? '0' : '1';
-    // 카피 4장을 진행 구간에 1:1 매핑 — 한 번에 한 장만 활성(겹침 방지)
-    var n = lines.length;
-    var active = Math.min(n-1, Math.floor(p*n));
-    for(var i=0;i<n;i++){ lines[i].classList.toggle('show', i===active); }
-    if(useFrames){ drawFrame(Math.min(FRAMES.count-1, Math.floor(p*(FRAMES.count-1)))); }
-  }
-  if(scroll && !REDUCE){
-    var rafPend=false;
-    addEventListener('scroll', function(){ if(rafPend) return; rafPend=true;
-      requestAnimationFrame(function(){ render(); rafPend=false; }); }, {passive:true});
-    addEventListener('resize', render, {passive:true});
-    render();
-  } else if(scroll){ lines.forEach(function(l){ l.classList.add('show'); }); }
-
-  /* ── 뉴스 덱 딜(deal) 리빌 ── */
-  var deck = document.getElementById('newsDeck');
-  if(deck){
-    if(REDUCE){ deck.classList.add('dealt'); }
-    else{
-      var dio = new IntersectionObserver(function(es){
-        es.forEach(function(e){ if(e.isIntersecting){ deck.classList.add('dealt'); dio.disconnect(); } });
-      }, {threshold:0.3});
-      dio.observe(deck);
-    }
-  }
+  box.querySelector('.film-play').addEventListener('click',play);
+  all('[data-film]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault(); $('why').scrollIntoView({block:'center'}); play()})});
 })();
 </script>
 
@@ -1079,7 +589,7 @@
       <label class="fld"><span>문의 내용</span><textarea name="message" rows="3" placeholder="채용 직무, 궁금한 점 등"></textarea></label>
       <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="inq-msg" id="inqMsg" role="status" aria-live="polite"></div>
-      <button type="submit" class="btn btn-p inq-submit" id="inqSubmit">문의 보내기</button>
+      <button type="submit" class="btn blue inq-submit" id="inqSubmit">문의 보내기</button>
       <p class="inq-note">* 이메일 또는 연락처 중 하나는 남겨주세요. 접수 후 영업일 기준 1~2일 내 연락드립니다.</p>
     </form>
   </div>
@@ -1135,7 +645,7 @@
       });
       var j = await r.json().catch(function(){ return {}; });
       if(r.ok && j.ok){
-        form.innerHTML = '<div class="inq-done"><div class="big">문의가 접수되었습니다 ✓</div>'
+        form.innerHTML = '<div class="inq-done"><div class="big">문의가 접수되었습니다</div>'
           + '<p>영업일 기준 1~2일 내에 연락드리겠습니다.<br>감사합니다.</p></div>';
       }else{
         msg.className='inq-msg err'; msg.textContent = (j && j.error) || '전송에 실패했습니다. 잠시 후 다시 시도해주세요.';

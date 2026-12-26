@@ -1,3 +1,4 @@
+import { useViewportFit } from '@/hooks/useViewportFit';
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
@@ -96,6 +97,7 @@ function ReloadPage() {
  *  top-level blank screen that the preview iframe mistakes for a blank page
  *  and reloads, causing login/dashboard flicker. */
 function AuthGate() {
+  useViewportFit();
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

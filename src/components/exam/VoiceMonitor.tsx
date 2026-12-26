@@ -54,7 +54,7 @@ export default function VoiceMonitor({ sessionId, questionIndex, enabled, audioS
             const now = Date.now();
             if (now - lastAlertTime.current > ALERT_COOLDOWN_MS) {
               lastAlertTime.current = now;
-              toast.warning('⚠️ 주변 음성이 감지되었습니다', {
+              toast.warning('주변 음성이 감지되었습니다', {
                 description: '조용한 환경에서 평가에 응시해 주세요. 이 행위는 기록됩니다.',
                 duration: 6000,
               });

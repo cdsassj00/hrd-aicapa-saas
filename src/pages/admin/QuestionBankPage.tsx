@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { GradeBadge } from '@/components/GradeBadge';
 import { QuestionDifficulty, QuestionType } from '@/types';
-import { Plus, Pencil, Trash2, Search, Paperclip, Upload, Download, Loader2, FileDown, Info, Copy, Check, FileJson, Eye, ArrowUp, ArrowDown, ArrowUpDown, Sparkles, ChevronDown } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, Paperclip, Upload, Download, Loader2, FileDown, Info, Copy, Check, FileJson, Eye, ArrowUp, ArrowDown, ArrowUpDown, Sparkle, ChevronDown } from 'lucide-react';
 import SingleQuestionPreviewDialog from '@/components/question-bank/SingleQuestionPreviewDialog';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
@@ -560,10 +560,10 @@ export default function QuestionBankPage() {
             {jsonHelp}
             <span className="mx-1 h-5 w-px bg-border" aria-hidden />
             {/* 추가 그룹 — 색으로 구분 */}
-            <Button size="sm" className="text-[13px] gap-1 bg-violet-600 hover:bg-violet-700 text-white" onClick={() => setAiGenOpen(true)}>
-              <Sparkles className="h-4 w-4" />AI 생성
+            <Button size="sm" variant="outline" className="text-[13px] gap-1" onClick={() => setAiGenOpen(true)}>
+              <Sparkle className="h-4 w-4" />AI 생성
             </Button>
-            <Button size="sm" variant="secondary" className="text-[13px] gap-1" onClick={() => setSetUploadOpen(true)}>
+            <Button size="sm" variant="outline" className="text-[13px] gap-1" onClick={() => setSetUploadOpen(true)}>
               <FileJson className="h-4 w-4" />JSON 업로드
             </Button>
             <Button size="sm" className="text-[13px] gap-1" onClick={() => {
@@ -617,12 +617,12 @@ export default function QuestionBankPage() {
           </SelectContent>
         </Select>
         {['all', '생성형AI활용', '데이터분석', '서비스구현'].map(c => (
-          <Button key={c} variant={catFilter === c ? 'default' : 'outline'} size="sm" className="text-[12px] h-8" onClick={() => setCatFilter(c)}>
+          <Button key={c} variant="outline" aria-pressed={catFilter === c} size="sm" className="text-[12px] h-8 aria-pressed:border-primary/40 aria-pressed:bg-info-bg aria-pressed:text-sidebar-accent-foreground" onClick={() => setCatFilter(c)}>
             {c === 'all' ? '전체' : c}
           </Button>
         ))}
         {['all', 'easy', 'medium', 'hard'].map(d => (
-          <Button key={d} variant={diffFilter === d ? 'default' : 'outline'} size="sm" className="text-[12px] h-8" onClick={() => setDiffFilter(d)}>
+          <Button key={d} variant="outline" aria-pressed={diffFilter === d} size="sm" className="text-[12px] h-8 aria-pressed:border-primary/40 aria-pressed:bg-info-bg aria-pressed:text-sidebar-accent-foreground" onClick={() => setDiffFilter(d)}>
             {d === 'all' ? '전체 난이도' : difficultyLabels[d as QuestionDifficulty]}
           </Button>
         ))}
@@ -682,7 +682,7 @@ export default function QuestionBankPage() {
                   <div className="flex min-w-0 items-center gap-1" title={q.content.split('\n')[0].replace('## ', '')}>
                     <span className="truncate">{q.content.split('\n')[0].replace('## ', '')}</span>
                     {(q.attachments?.length > 0) && <Paperclip className="h-3 w-3 text-muted-foreground flex-shrink-0" />}
-                    {q.allow_file_upload && <span className="text-[9px] text-primary flex-shrink-0">📤</span>}
+                    {q.allow_file_upload && <Upload className="h-3 w-3 flex-shrink-0 text-muted-foreground" aria-label="파일 제출" />}
                   </div>
                 </TableCell>
                 <TableCell className="py-2">

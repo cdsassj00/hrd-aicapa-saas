@@ -14,7 +14,8 @@ import {
   summarize, histogram, perExam, questionAverages, competencyAverages, isGraded,
   type StatExam, type StatSession, type StatAnswer, type StatExamQuestion,
 } from '@/lib/statsSummary';
-import { ScoreBar, PassChip, SCORE_COLOR as PRIMARY, SCORE_COLOR_SOFT as PRIMARY_SOFT } from '@/components/report/ReportParts';
+import { PageHeader } from '@/components/PageHeader';
+import { ScoreBar, PassChip, SCORE_COLOR_MID, SCORE_COLOR_SOFT } from '@/components/report/ReportParts';
 import { questionTitle, type CompetencyInfo, type QuestionCompetency } from '@/lib/candidateReport';
 
 interface ExamOpt extends StatExam { exam_date: string | null }
@@ -157,19 +158,16 @@ export default function StatsPage() {
   return (
     <div className="space-y-6">
       {/* 머리 + 필터(한 줄) */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="text-[12px] font-medium text-muted-foreground">채점 · 결과</div>
-          <h1 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight">통계</h1>
-          <p className="mt-1 text-[12.5px] text-muted-foreground">회차별 응시·채점 현황과 역량별 득점률입니다. 점수는 채점이 끝난 응시만 셉니다.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+      <PageHeader
+        title="통계"
+        description="회차별 응시·채점 현황과 역량별 득점률입니다. 점수는 채점이 끝난 응시만 셉니다."
+        actions={<>
+          <label className="mr-2 flex items-center gap-2 text-[15px] text-muted-foreground">
             <Switch checked={includeTest} onCheckedChange={setIncludeTest} aria-label="테스트 회차 포함" />
             테스트 회차 포함
           </label>
           <Select value={selected} onValueChange={setSelected}>
-            <SelectTrigger className="h-9 w-[300px] text-[12.5px]" aria-label="회차 선택">
+            <SelectTrigger className="h-9 w-[300px] text-[14px]" aria-label="회차 선택">
               <SelectValue placeholder="회차 선택" />
             </SelectTrigger>
             <SelectContent>
@@ -179,10 +177,10 @@ export default function StatsPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </>}
+      />
 
-      {error && <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-[13px] text-destructive">통계를 불러오지 못했습니다: {error}</div>}
+      {error && <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-[14.5px] text-destructive">통계를 불러오지 못했습니다: {error}</div>}
 
       {!view && !error && (
         <div className="space-y-4">
@@ -195,7 +193,7 @@ export default function StatsPage() {
         <div className="rounded-xl border bg-card px-6 py-14 text-center">
           <FileText className="mx-auto h-8 w-8 text-muted-foreground/60" />
           <p className="mt-3 text-[14px] font-medium">아직 응시 기록이 없습니다</p>
-          <p className="mt-1 text-[12.5px] text-muted-foreground">
+          <p className="mt-1 text-[14px] text-muted-foreground">
             {includeTest ? '선택한 범위에 응시가 없습니다.' : '테스트 회차는 통계에서 빠집니다. 체험 응시를 보려면 "테스트 회차 포함"을 켜세요.'}
           </p>
         </div>
@@ -204,12 +202,12 @@ export default function StatsPage() {
       {view && view.summary.applicants > 0 && (
         <>
           {/* 핵심 숫자 */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5" data-testid="stats-kpis">
-            <Kpi icon={Users} label="응시" value={view.summary.applicants} unit="명" />
-            <Kpi icon={Send} label="제출 완료" value={view.summary.submitted} unit="명" sub={`응시의 ${pct(view.summary.submitted, view.summary.applicants)}%`} />
-            <Kpi icon={ClipboardCheck} label="채점 완료" value={view.summary.graded} unit="명" sub={view.summary.pending ? `채점 대기 ${view.summary.pending}명` : '대기 없음'} subTone={view.summary.pending ? 'warn' : undefined} />
-            <Kpi icon={Gauge} label="평균 점수" value={view.summary.avg ?? '–'} unit={view.summary.avg != null ? '점' : ''} sub={view.summary.median != null ? `중앙값 ${view.summary.median}점` : '채점 전'} />
-            <Kpi icon={Target} label="기준 충족" value={view.summary.passRate ?? '–'} unit={view.summary.passRate != null ? '%' : ''} sub={view.summary.graded ? `${view.summary.passCount} / ${view.summary.graded}명` : '채점 전'} />
+          <div className="grid grid-cols-2 gap-y-5 rounded-xl border bg-card py-5 lg:grid-cols-5" data-testid="stats-kpis">
+            <Kpi label="응시" value={view.summary.applicants} unit="명" />
+            <Kpi label="제출 완료" value={view.summary.submitted} unit="명" sub={`응시의 ${pct(view.summary.submitted, view.summary.applicants)}%`} />
+            <Kpi label="채점 완료" value={view.summary.graded} unit="명" sub={view.summary.pending ? `채점 대기 ${view.summary.pending}명` : '대기 없음'} subTone={view.summary.pending ? 'warn' : undefined} />
+            <Kpi label="평균 점수" value={view.summary.avg ?? '–'} unit={view.summary.avg != null ? '점' : ''} sub={view.summary.median != null ? `중앙값 ${view.summary.median}점` : '채점 전'} />
+            <Kpi label="기준 충족" value={view.summary.passRate ?? '–'} unit={view.summary.passRate != null ? '%' : ''} sub={view.summary.graded ? `${view.summary.passCount} / ${view.summary.graded}명` : '채점 전'} />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -228,9 +226,9 @@ export default function StatsPage() {
                         formatter={(v) => [`${v}명`, '응시자']}
                         labelFormatter={(l) => `${l}점`}
                       />
-                      <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={44}>
+                      <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={44} isAnimationActive={false}>
                         {view.hist.map(b => (
-                          <Cell key={b.label} fill={view.passLine == null || b.from >= view.passLine ? PRIMARY : PRIMARY_SOFT} />
+                          <Cell key={b.label} fill={view.passLine == null || b.from >= view.passLine ? SCORE_COLOR_MID : SCORE_COLOR_SOFT} />
                         ))}
                       </Bar>
                     </BarChart>
@@ -256,9 +254,9 @@ export default function StatsPage() {
             {!view.single ? (
               <Panel title="회차별 현황" note="응시 많은 순">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-[12.5px]" data-testid="stats-exams">
+                  <table className="w-full text-[14px]" data-testid="stats-exams">
                     <thead>
-                      <tr className="border-b text-left text-[11.5px] text-muted-foreground">
+                      <tr className="border-b text-left text-[13px] text-muted-foreground">
                         <th className="py-2 font-medium">회차</th>
                         <th className="w-14 py-2 text-right font-medium">응시</th>
                         <th className="w-14 py-2 text-right font-medium">제출</th>
@@ -272,13 +270,13 @@ export default function StatsPage() {
                         <tr key={r.id} className="border-b last:border-0 hover:bg-muted/40">
                           <td className="py-2 pr-2">
                             <button type="button" onClick={() => setSelected(r.id)} className="text-left font-medium hover:text-primary hover:underline">
-                              {r.is_test_mode && <span className="mr-1 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">테스트</span>}
+                              {r.is_test_mode && <span className="mr-1 rounded bg-muted px-1 py-0.5 text-[11.5px] text-muted-foreground">테스트</span>}
                               {r.title}
                             </button>
                           </td>
                           <td className="py-2 text-right tabular-nums">{r.applicants}</td>
                           <td className="py-2 text-right tabular-nums">{r.submitted}</td>
-                          <td className="py-2 text-right tabular-nums">{r.graded}{r.pending > 0 && <span className="ml-1 text-[10.5px] text-amber-700">+{r.pending}</span>}</td>
+                          <td className="py-2 text-right tabular-nums">{r.graded}{r.pending > 0 && <span className="ml-1 text-[12px] text-warning">+{r.pending}</span>}</td>
                           <td className="py-2 text-right tabular-nums">{r.avg ?? '–'}</td>
                           <td className="py-2 text-right tabular-nums">{r.passRate != null ? `${r.passRate}%` : '–'}</td>
                         </tr>
@@ -286,7 +284,7 @@ export default function StatsPage() {
                     </tbody>
                   </table>
                 </div>
-                <p className="mt-2 text-[11px] text-muted-foreground">채점 칸의 +숫자는 제출했지만 아직 점수가 없는 응시입니다. 회차 이름을 누르면 그 회차만 봅니다.</p>
+                <p className="mt-2 text-[12.5px] text-muted-foreground">채점 칸의 +숫자는 제출했지만 아직 점수가 없는 응시입니다. 회차 이름을 누르면 그 회차만 봅니다.</p>
               </Panel>
             ) : (
               <Panel title="문항별 평균 득점률" note="낮은 문항일수록 응시자가 어려워한 문항">
@@ -308,10 +306,10 @@ export default function StatsPage() {
                     <li key={r.id}>
                       <Link to={`/admin/report/${r.id}`} className="group flex items-center gap-3 py-2.5">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-[13px] font-medium group-hover:text-primary">{r.name}</div>
-                          <div className="truncate text-[11.5px] text-muted-foreground">{r.exam}</div>
+                          <div className="truncate text-[14.5px] font-medium group-hover:text-primary">{r.name}</div>
+                          <div className="truncate text-[13px] text-muted-foreground">{r.exam}</div>
                         </div>
-                        <span className="tabular-nums text-[14px] font-semibold">{Number(r.score_total)}<span className="ml-0.5 text-[11px] font-normal text-muted-foreground">점</span></span>
+                        <span className="tabular-nums text-[14px] font-semibold">{Number(r.score_total)}<span className="ml-0.5 text-[12.5px] font-normal text-muted-foreground">점</span></span>
                         <PassChip pass={r.pass} />
                         <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
                       </Link>
@@ -329,27 +327,25 @@ export default function StatsPage() {
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
-function Kpi({ icon: Icon, label, value, unit, sub, subTone }: {
-  icon: typeof Users; label: string; value: number | string; unit: string; sub?: string; subTone?: 'warn';
-}) {
+function Kpi({ label, value, unit, sub, subTone }: { label: string; value: number | string; unit: string; sub?: string; subTone?: 'warn' }) {
   return (
-    <div className="rounded-xl border bg-card px-4 py-3.5">
-      <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><Icon className="h-3.5 w-3.5" />{label}</div>
-      <div className="mt-1.5 flex items-baseline gap-0.5">
-        <span className="text-[26px] font-semibold leading-none tracking-tight tabular-nums">{value}</span>
-        <span className="text-[12px] text-muted-foreground">{unit}</span>
+    <div className="border-r px-6 last:border-r-0">
+      <div className="text-[14px] text-muted-foreground">{label}</div>
+      <div className="mt-1.5 flex items-baseline gap-1.5">
+        <span className="text-[30px] font-semibold leading-tight tracking-[-0.035em]">{value}</span>
+        <span className="text-[15px]">{unit}</span>
       </div>
-      {sub && <div className={`mt-1.5 text-[11.5px] ${subTone === 'warn' ? 'text-amber-700' : 'text-muted-foreground'}`}>{sub}</div>}
+      {sub && <div className={`mt-0.5 text-[12.5px] ${subTone === 'warn' ? 'font-medium text-warning' : 'text-muted-foreground'}`}>{sub}</div>}
     </div>
   );
 }
 
 function Panel({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border bg-card p-5">
+    <section className="rounded-xl border bg-card px-6 py-5">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[14px] font-semibold">{title}</h2>
-        {note && <span className="text-[11.5px] text-muted-foreground">{note}</span>}
+        <h2 className="text-[18px] font-semibold">{title}</h2>
+        {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
       </div>
       {children}
     </section>
@@ -357,5 +353,5 @@ function Panel({ title, note, children }: { title: string; note?: string; childr
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-lg bg-muted/40 px-4 py-8 text-center text-[12.5px] text-muted-foreground">{text}</p>;
+  return <p className="rounded-lg bg-muted/40 px-4 py-8 text-center text-[14px] text-muted-foreground">{text}</p>;
 }

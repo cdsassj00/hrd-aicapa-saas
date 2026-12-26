@@ -199,12 +199,12 @@ export default function GradingPage() {
       const job = await waitForJob(jobId);
       if (job.status === 'failed') throw new Error(job.error_message || '채점 실패');
 
-      // 실무형·파일 제출(세트) 문항은 AI 가 확정하지 않는다(ai-grade needsExternalGrading).
+      // 작업형·파일 제출(세트) 문항은 AI 가 확정하지 않는다(ai-grade needsExternalGrading).
       // 그때는 총점이 비어 오므로 '불합격'이 아니라 남은 할 일을 안내한다.
       if (job.result_total == null) {
         toast({
           title: 'AI 채점 완료 (일부)',
-          description: '객관식·단답·서술형은 채점했습니다. 실무형·파일 제출 문항은 아래에서 점수를 입력한 뒤 [채점 저장]을 눌러야 총점이 확정됩니다.',
+          description: '객관식·단답·서술형은 채점했습니다. 작업형·파일 제출 문항은 아래에서 점수를 입력한 뒤 [채점 저장]을 눌러야 총점이 확정됩니다.',
         });
       } else {
         toast({
@@ -472,7 +472,7 @@ export default function GradingPage() {
         <div>
           <div className="text-[12px] font-medium text-muted-foreground">채점 · 결과</div>
           <h1 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight">채점 관리</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">제출된 답안을 AI로 채점하고, 실무형 문항을 확정한 뒤 리포트를 발행합니다.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">제출된 답안을 AI로 채점하고, 작업형 문항을 확정한 뒤 리포트를 발행합니다.</p>
         </div>
         <div className="flex gap-2">
           <Button
@@ -652,7 +652,7 @@ export default function GradingPage() {
                   <TableCell className="text-[12px] font-bold">{s.score_total ?? '-'}</TableCell>
                   <TableCell>
                     {s.score_total != null && (
-                      <Badge variant={s.score_total >= passScore ? 'default' : 'destructive'} className="text-[10px]">
+                      <Badge variant={s.score_total >= passScore ? 'default' : 'secondary'} className="text-[10px]">
                         {s.score_total >= passScore ? '합격' : '불합격'}
                       </Badge>
                     )}
@@ -702,7 +702,7 @@ export default function GradingPage() {
                 const scaled = maxTotal > 0 ? Math.round((currentTotal / maxTotal) * 100) : 0;
                 const pass = scaled >= currentPassScore;
                 return (
-                  <Badge variant={pass ? 'default' : 'destructive'} className="text-[10px]">
+                  <Badge variant={pass ? 'default' : 'secondary'} className="text-[10px]">
                     {pass ? '합격 예정' : '불합격 예정'}
                   </Badge>
                 );
@@ -882,8 +882,8 @@ export default function GradingPage() {
                             </div>
                           )}
                           {slot.rubric && (
-                            <div className="text-[11px] bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded p-2 whitespace-pre-wrap">
-                              <span className="text-amber-700 dark:text-amber-400 font-medium">채점기준: </span>
+                            <div className="text-[11px] bg-warning/10 border border-warning/30 rounded p-2 whitespace-pre-wrap">
+                              <span className="text-warning font-medium">채점기준: </span>
                               {slot.rubric}
                             </div>
                           )}

@@ -1,12 +1,13 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { NavLink } from '@/components/NavLink';
+import { cn } from '@/lib/utils';
 import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
   SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from '@/components/ui/sidebar';
 import {
   BookOpen, ClipboardList, Monitor, Users, BarChart3, type LucideIcon,
-  AlertTriangle, Home, LayoutDashboard, CheckSquare, UserCog, Settings, ScanFace, Video, Shield, CreditCard, PlayCircle,
+  AlertTriangle, Home, LayoutDashboard, CheckSquare, UserCog, Settings, ScanFace, Video, Shield, CreditCard, ArrowUpRight, PanelLeft,
 } from 'lucide-react';
 
 type Item = { title: string; url: string; icon: LucideIcon };
@@ -24,7 +25,7 @@ const menuConfig: Record<string, Group[]> = {
     ] },
   ],
   org_admin: [
-    { label: '개요', items: [
+    { label: '', items: [
       { title: '대시보드', url: '/admin', icon: LayoutDashboard },
     ] },
     { label: '출제 · 운영', items: [
@@ -45,8 +46,6 @@ const menuConfig: Record<string, Group[]> = {
       { title: '시스템 설정', url: '/admin/settings', icon: Settings },
     ] },
     { label: '도구', items: [
-      // 관리자가 응시자 화면을 직접 체험(테스트 모드 회차는 응시권 차감 없음)
-      { title: '응시자 화면 체험', url: '/applicant', icon: PlayCircle },
       { title: '얼굴 대조 테스트', url: '/admin/face-compare-test', icon: ScanFace },
     ] },
   ],
@@ -58,13 +57,11 @@ const menuConfig: Record<string, Group[]> = {
   ],
 };
 
-const roleLabels: Record<string, string> = { applicant: '응시자', examiner: '감독관', org_owner: '소유자', org_admin: '관리자', viewer: '조회자' };
-
 function MenuGroup({ group, collapsed }: { group: Group; collapsed: boolean }) {
   return (
-    <SidebarGroup className="py-1">
-      {!collapsed && (
-        <SidebarGroupLabel className="h-7 px-3 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60">
+    <SidebarGroup className="px-4 py-0">
+      {!collapsed && group.label && (
+        <SidebarGroupLabel className="mt-3 h-8 px-3 text-[13px] font-medium text-muted-foreground">
           {group.label}
         </SidebarGroupLabel>
       )}
@@ -72,15 +69,15 @@ function MenuGroup({ group, collapsed }: { group: Group; collapsed: boolean }) {
         <SidebarMenu className="gap-0.5">
           {group.items.map((item) => (
             <SidebarMenuItem key={item.url + item.title}>
-              <SidebarMenuButton asChild tooltip={item.title} className="h-8 rounded-lg px-3 transition-colors">
+              <SidebarMenuButton asChild tooltip={item.title} className="h-9 rounded-[7px] px-3 transition-colors">
                 <NavLink
                   to={item.url}
                   end={item.url === '/applicant' || item.url === '/admin'}
-                  className="text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
-                  activeClassName="bg-sidebar-accent text-foreground font-medium shadow-sm"
+                  className="gap-3 text-sidebar-foreground hover:bg-accent hover:text-foreground"
+                  activeClassName="bg-sidebar-accent font-semibold text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
-                  <item.icon className="mr-2.5 h-4 w-4 shrink-0" />
-                  {!collapsed && <span className="text-[13px] tracking-[-0.01em]">{item.title}</span>}
+                  <item.icon className="!h-[18px] !w-[18px] shrink-0" strokeWidth={1.7} />
+                  {!collapsed && <span className="text-[14px]">{item.title}</span>}
                 </NavLink>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -92,26 +89,46 @@ function MenuGroup({ group, collapsed }: { group: Group; collapsed: boolean }) {
 }
 
 export function AppSidebar() {
-  const { role, isPlatformAdmin, activeOrg } = useAuth();
-  const { state } = useSidebar();
+  const { role, isPlatformAdmin } = useAuth();
+  const { state, toggleSidebar } = useSidebar();
   const collapsed = state === 'collapsed';
   // org_owner 는 org_admin 의 메뉴를 그대로 쓴다(권한도 포함 관계).
-  const groups = menuConfig[role === 'org_owner' ? 'org_admin' : role] || [];
+  const menuRole = role === 'org_owner' ? 'org_admin' : role;
+  const groups = menuConfig[menuRole] || [];
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-border/60">
-      <SidebarContent className="px-2 pt-3">
-        {!collapsed && activeOrg && (
-          <div className="mx-1 mb-2 rounded-lg border bg-background/60 px-3 py-2.5">
-            <div className="truncate text-[13px] font-semibold">{activeOrg.orgName}</div>
-            <div className="text-[11px] text-muted-foreground">{roleLabels[role] ?? role}</div>
-          </div>
-        )}
-        {groups.map((g) => <MenuGroup key={g.label} group={g} collapsed={collapsed} />)}
+    // 머리띠(70px) 아래에서 시작한다
+    <Sidebar collapsible="icon" className="bottom-0 top-[70px] h-auto">
+      <SidebarContent className="gap-0 py-5">
+        {groups.map((g, i) => <MenuGroup key={g.label || i} group={g} collapsed={collapsed} />)}
         {isPlatformAdmin && (
           <MenuGroup collapsed={collapsed} group={{ label: '플랫폼', items: [{ title: '플랫폼 관리', url: '/platform', icon: Shield }] }} />
         )}
       </SidebarContent>
+      <SidebarFooter className="mx-4 gap-0.5 border-t px-0 py-3">
+        {/* 관리자가 응시자 화면을 직접 체험(테스트 모드 회차는 응시권 차감 없음) */}
+        {menuRole === 'org_admin' && (
+          <NavLink
+            to="/applicant"
+            title="응시자 화면 체험"
+            className={cn('flex h-9 items-center gap-2 rounded-[7px] px-3 text-[13.5px] text-muted-foreground hover:bg-accent hover:text-foreground', collapsed && 'justify-center px-0')}
+          >
+            {!collapsed && '응시자 화면 체험'}
+            <ArrowUpRight className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+          </NavLink>
+        )}
+        <button
+          type="button"
+          data-sidebar="trigger"
+          onClick={toggleSidebar}
+          title={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+          aria-label={collapsed ? '메뉴 펼치기' : '메뉴 접기'}
+          className={cn('hidden h-9 items-center gap-2 rounded-[7px] px-3 text-[13.5px] text-muted-foreground hover:bg-accent hover:text-foreground md:flex', collapsed && 'justify-center px-0')}
+        >
+          {!collapsed && '메뉴 접기'}
+          <PanelLeft className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+        </button>
+      </SidebarFooter>
     </Sidebar>
   );
 }

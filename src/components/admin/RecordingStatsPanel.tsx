@@ -209,7 +209,7 @@ function Stat({ label, value, hint, variant }: { label: string; value: string; h
   return (
     <div className={cn(
       'rounded border p-2',
-      variant === 'ok' && 'border-emerald-500/30 bg-emerald-500/5',
+      variant === 'ok' && 'border-success/30 bg-success/5',
       variant === 'warn' && 'border-destructive/30 bg-destructive/5',
     )}>
       <div className="text-[10px] text-muted-foreground">{label}</div>

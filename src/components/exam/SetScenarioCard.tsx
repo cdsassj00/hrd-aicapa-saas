@@ -21,16 +21,16 @@ export default function SetScenarioCard({ set, questionPosition }: Props) {
   };
 
   return (
-    <Card className="border-primary/30 bg-primary/5">
+    <Card className="bg-muted">
       <CardContent className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <Layers className="h-4 w-4 text-primary shrink-0" />
-            <span className="text-[13px] font-bold text-primary truncate">{set.title}</span>
-            <Badge variant="outline" className="text-[10px] shrink-0">세트</Badge>
+            <Layers className="h-[18px] w-[18px] shrink-0" strokeWidth={1.7} />
+            <span className="truncate text-[15px] font-semibold">{set.title}</span>
+            <Badge variant="outline" className="shrink-0 bg-background">세트</Badge>
           </div>
           {questionPosition && (
-            <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+            <span className="text-[13px] text-muted-foreground whitespace-nowrap">
               과목 {questionPosition.current} / {questionPosition.total}
             </span>
           )}
@@ -45,11 +45,11 @@ export default function SetScenarioCard({ set, questionPosition }: Props) {
         {hasAttachments && (
           <div className="space-y-1.5 p-2.5 rounded-md bg-card border">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+              <p className="text-[13px] text-muted-foreground flex items-center gap-1">
                 <FileText className="h-3 w-3" /> 세트 공통 첨부
               </p>
               {set.attachments.length > 1 && (
-                <button type="button" onClick={handleDownloadAll} className="text-[11px] text-primary hover:underline inline-flex items-center gap-1">
+                <button type="button" onClick={handleDownloadAll} className="text-[13px] text-primary hover:underline inline-flex items-center gap-1">
                   <Download className="h-3 w-3" />ZIP 전체 다운로드
                 </button>
               )}
@@ -60,7 +60,7 @@ export default function SetScenarioCard({ set, questionPosition }: Props) {
                   type="button"
                   key={idx}
                   onClick={() => downloadAttachment(att, idx)}
-                  className="flex items-center gap-1 text-[12px] text-primary hover:underline"
+                  className="flex items-center gap-1 text-[13.5px] hover:underline"
                 >
                   <Download className="h-3 w-3" />
                   {att.name || `첨부 ${idx + 1}`}

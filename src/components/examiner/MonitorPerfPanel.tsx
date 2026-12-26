@@ -55,7 +55,7 @@ export default function MonitorPerfPanel({ metrics, sessionsCached, onReset }: P
   const latencyClass = (ms: number | null) =>
     ms == null ? 'text-muted-foreground'
       : ms < 500 ? 'text-success'
-      : ms < 1500 ? 'text-amber-500'
+      : ms < 1500 ? 'text-warning'
       : 'text-destructive';
 
   const fmtMs = (ms: number | null) => ms == null ? '-' : `${ms.toLocaleString()}ms`;

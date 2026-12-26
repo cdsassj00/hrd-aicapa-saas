@@ -116,7 +116,7 @@ export default function FullscreenGuard({ enabled, sessionId, onViolation, maxVi
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="h-5 w-5" />
-            ⚠️ 전체화면 이탈 감지
+            전체화면 이탈 감지
           </DialogTitle>
           <DialogDescription className="space-y-2">
             <p>전체화면 모드를 이탈하였습니다. 이 행위는 부정행위로 기록됩니다.</p>

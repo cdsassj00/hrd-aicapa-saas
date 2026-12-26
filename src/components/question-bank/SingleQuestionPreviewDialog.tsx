@@ -102,7 +102,7 @@ export default function SingleQuestionPreviewDialog({ open, onOpenChange, questi
                 mcOptions.length > 0 ? (
                   <McAnswerSelector options={mcOptions} selected="" onChange={() => {}} />
                 ) : (
-                  <p className="text-[11px] text-destructive">⚠ 객관식 보기가 등록되지 않았습니다.</p>
+                  <p className="text-[11px] text-destructive">객관식 보기가 등록되지 않았습니다.</p>
                 )
               )}
 
@@ -129,7 +129,7 @@ export default function SingleQuestionPreviewDialog({ open, onOpenChange, questi
                         <div className="flex items-center gap-2 text-[12px]">
                           <Badge variant="outline" className="text-[10px] shrink-0">{s.type}</Badge>
                           <span className="flex-1 font-medium">{s.label}</span>
-                          {s.required && <Badge variant="outline" className="text-[10px] border-red-300 text-red-600">필수</Badge>}
+                          {s.required && <Badge variant="outline" className="text-[10px] border-destructive/30 text-destructive">필수</Badge>}
                           <span className="text-[11px] text-muted-foreground shrink-0">{s.max_score}점</span>
                         </div>
                         {s.type === 'text' ? (
@@ -143,7 +143,7 @@ export default function SingleQuestionPreviewDialog({ open, onOpenChange, questi
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-destructive">⚠ 작업형 제출란(submission_slots)이 등록되지 않았습니다.</p>
+                  <p className="text-[11px] text-destructive">작업형 제출란(submission_slots)이 등록되지 않았습니다.</p>
                 )
               )}
 
