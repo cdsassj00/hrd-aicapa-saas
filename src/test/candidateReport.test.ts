@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { competencyScores, cohortStats, strengthsAndGaps, questionTitle } from '@/lib/candidateReport';
+import { axisLabelLines, competencyScores, cohortStats, rowScore, strengthsAndGaps, questionTitle } from '@/lib/candidateReport';
 
 const comps = [
   { id: 'A', name: '생성형 AI', code: 'GEN', parent_id: null, sort_order: 1 },
@@ -53,5 +53,23 @@ describe('questionTitle', () => {
   it('줄 안의 굵게·코드·링크 기호도 제거', () => {
     expect(questionTitle('자료를 넣기 전에 **가장 먼저** 확인할 것은?', 'Q1')).toBe('자료를 넣기 전에 가장 먼저 확인할 것은?');
     expect(questionTitle('`완료` 주문만 [기준](https://x.y) 대로', 'Q1')).toBe('완료 주문만 기준 대로');
+  });
+});
+
+describe('rowScore — 미응답과 미채점 구분', () => {
+  it('채점이 끝난 응시의 미응답은 0점, 응답했는데 점수가 없으면 미채점', () => {
+    expect(rowScore(null, false, true)).toBe(0);
+    expect(rowScore(null, true, true)).toBeNull();
+    expect(rowScore(null, false, false)).toBeNull();
+    expect(rowScore('13.00', false, true)).toBe(13);
+  });
+});
+
+describe('axisLabelLines', () => {
+  it('끝의 "역량"을 떼고 긴 이름만 두 줄로 나눈다', () => {
+    expect(axisLabelLines('AI 리터러시')).toEqual(['AI 리터러시']);
+    expect(axisLabelLines('전략기획·커뮤니케이션 역량')).toEqual(['전략기획·', '커뮤니케이션']);
+    expect(axisLabelLines('자기주도 과업완수 역량')).toEqual(['자기주도 과업완수']);
+    expect(axisLabelLines('띄어쓰기없는긴역량이름')).toEqual(['띄어쓰기없는긴역량이름']);
   });
 });

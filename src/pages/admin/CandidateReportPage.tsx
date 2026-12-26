@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Printer, MessageSquare, FileCheck2, ShieldCheck, TrendingUp, TrendingDown } from 'lucide-react';
-import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from 'recharts';
+import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, type BaseTickContentProps } from 'recharts';
 import { ScoreBar, PassChip, SCORE_COLOR, SCORE_COLOR_SOFT } from '@/components/report/ReportParts';
 import { ALERT_EVENT_LABEL_MAP } from '@/lib/alertEventTypes';
 import { InsightsGenerateCard, InsightsMeta, InterviewGuide, EvidenceNotes, ProcessProfile, CompetencyJudgments } from '@/components/report/ReportInsightsPanel';
@@ -11,9 +11,19 @@ import { TrapFindings } from '@/components/report/TrapFindings';
 import { buildTrapQuestion, type TrapPayload, type TrapQuestionReport } from '@/lib/trapReport';
 import type { ReportInsights } from '../../../supabase/functions/_shared/reportInsights';
 import {
-  competencyScores, cohortStats, strengthsAndGaps, questionTitle, mcReportLine, mcLineText, type McReportLine,
+  axisLabelLines, competencyScores, cohortStats, strengthsAndGaps, questionTitle, mcReportLine, mcLineText, rowScore, type McReportLine,
   type CompetencyInfo, type QuestionCompetency, type ReportQuestion,
 } from '@/lib/candidateReport';
+
+/** 레이더 축 이름 — 긴 역량명은 칸 밖으로 잘리므로 두 줄로 나눈다 */
+function RadarLabel({ x = 0, y = 0, textAnchor, payload }: BaseTickContentProps) {
+  const lines = axisLabelLines(String(payload?.value ?? ''));
+  return (
+    <text x={x} y={y} textAnchor={textAnchor} fontSize={10.5} fill="#475569">
+      {lines.map((t, i) => <tspan key={i} x={x} dy={i === 0 ? 0 : 13}>{t}</tspan>)}
+    </text>
+  );
+}
 
 const TYPE_LABEL: Record<string, string> = {
   multiple_choice: '객관식', short_answer: '단답형', essay: '서술형',
@@ -144,7 +154,7 @@ export default function CandidateReportPage() {
               <div className="mt-4 grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-4">
                 <Stat label="총점" value={my != null ? `${fmtNum(my)}` : '–'} unit="/ 100" />
                 <Stat label="기준 점수" value={`${passScore}`} unit="점" />
-                <Stat label="회차 내 위치" value={cohort.rank != null ? `상위 ${cohort.topPercent}%` : '–'} unit={cohort.rank != null ? `${cohort.n}명 중 ${cohort.rank}위` : ''} />
+                <Stat label="회차 내 위치" value={cohort.rank != null && cohort.n > 1 ? `상위 ${cohort.topPercent}%` : '–'} unit={cohort.rank != null ? (cohort.n > 1 ? `${cohort.n}명 중 ${cohort.rank}위` : '응시자 1명') : ''} />
                 <Stat label="회차 평균" value={cohort.avg != null ? `${cohort.avg}` : '–'} unit={cohort.avg != null ? '점' : ''} />
               </div>
               {data.cohort.length >= 3 && my != null && <CohortStrip scores={data.cohort} my={my} passScore={passScore} />}
@@ -163,7 +173,7 @@ export default function CandidateReportPage() {
                       <ResponsiveContainer width="100%" height="100%">
                         <RadarChart data={comp.map(c => ({ name: c.name, v: c.percent }))} outerRadius="62%">
                           <PolarGrid stroke="#e2e8f0" />
-                          <PolarAngleAxis dataKey="name" tick={{ fontSize: 10.5, fill: '#475569' }} />
+                          <PolarAngleAxis dataKey="name" tick={RadarLabel} />
                           <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
                           <Radar dataKey="v" stroke={SCORE_COLOR} strokeWidth={2} fill={SCORE_COLOR} fillOpacity={0.15} isAnimationActive={false} />
                         </RadarChart>
@@ -393,7 +403,7 @@ async function load(sessionId: string): Promise<ReportData> {
     supabase.from('exam_sessions').select('score_total').eq('exam_id', exam.id).not('score_total', 'is', null),
     supabase.from('monitoring_events').select('event_type').eq('session_id', sessionId),
     supabase.from('exam_agent_sessions').select('turn_count, prompt_tokens, completion_tokens').eq('session_id', sessionId),
-    supabase.from('exam_agent_artifacts').select('id, exam_agent_sessions!inner(session_id)').eq('exam_agent_sessions.session_id', sessionId).eq('submitted', true),
+    supabase.from('exam_agent_artifacts').select('id, exam_agent_sessions!inner(session_id, question_id)').eq('exam_agent_sessions.session_id', sessionId).eq('submitted', true),
     supabase.from('organizations').select('name').eq('id', session.org_id).maybeSingle(),
     session.grade_level_id ? supabase.from('grade_levels').select('name, color').eq('id', session.grade_level_id).maybeSingle() : Promise.resolve({ data: null }),
     // 0051 report_insights — 타입 생성 전이라 any 로 읽는다
@@ -424,15 +434,17 @@ async function load(sessionId: string): Promise<ReportData> {
 
   const qById = new Map((qR.data ?? []).map((q: any) => [q.id, q]));
   const ansByQ = new Map((ansR.data ?? []).map((a: any) => [a.question_id, a]));
+  // 작업형은 답안 칸이 비어 있어도 작업 공간에서 파일을 제출했으면 응답한 것이다
+  const filed = new Set((artR.data ?? []).map((x: any) => x.exam_agent_sessions?.question_id).filter(Boolean));
   const rows: Row[] = eqs.map((e, i) => {
     const q: any = qById.get(e.question_id) ?? {};
     const a: any = ansByQ.get(e.question_id);
-    const answered = !!a && !!(a.content || a.file_url || (Array.isArray(a.file_paths) && a.file_paths.length) || (a.slot_values && Object.keys(a.slot_values).length));
+    const answered = filed.has(e.question_id) || !!a && !!(a.content || a.file_url || (Array.isArray(a.file_paths) && a.file_paths.length) || (a.slot_values && Object.keys(a.slot_values).length));
     return {
       id: e.question_id, order: e.order_num ?? i + 1,
       title: questionTitle(q.content, `문항 ${i + 1}`), type: q.type ?? '-',
       points: Number(e.points_override ?? q.points ?? 0),
-      score: a?.score != null ? Number(a.score) : null,
+      score: rowScore(a?.score, answered, session.score_total != null),
       feedback: a?.feedback ?? null, answered,
       mc: q.type === 'multiple_choice' ? mcReportLine(q.answer_key, a?.content, a?.score != null ? Number(a.score) : null) : undefined,
     };

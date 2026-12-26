@@ -65,6 +65,22 @@ export function competencyScores(
     .map(({ _sort, ...rest }) => rest);
 }
 
+/** 문항 점수. 채점이 끝난 응시에서 응답하지 않은 문항은 "미채점"이 아니라 0점이다. */
+export function rowScore(score: number | string | null | undefined, answered: boolean, graded: boolean): number | null {
+  if (score != null) return Number(score);
+  return graded && !answered ? 0 : null;
+}
+
+/** 레이더 축 이름 — 되풀이되는 "역량"을 떼고, 9자가 넘으면 가운데에 가까운 띄어쓰기·가운뎃점에서 두 줄로 나눈다. */
+export function axisLabelLines(full: string): string[] {
+  const name = full.replace(/ 역량$/, '');
+  if (name.length <= 9) return [name];
+  const cuts = [...name].map((ch, i) => (ch === ' ' || ch === '·' ? i : -1)).filter((i) => i > 0);
+  if (cuts.length === 0) return [name];
+  const cut = cuts.reduce((a, b) => (Math.abs(b - name.length / 2) < Math.abs(a - name.length / 2) ? b : a));
+  return [name.slice(0, name[cut] === '·' ? cut + 1 : cut).trim(), name.slice(cut + 1).trim()];
+}
+
 /** 같은 회차 응시자 중 상위 몇 %인지 (1 = 최상위). 점수 없는 응시자는 제외. */
 export function cohortStats(myScore: number | null, scores: number[]) {
   const valid = scores.filter(s => Number.isFinite(s));
