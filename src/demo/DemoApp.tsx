@@ -5,7 +5,7 @@
 //   2) 로그인: 고정된 체험 사용자(StaticAuthProvider)
 //   3) 감독 장치: 카메라·녹화·부정행위 차단을 켜지 않는다(DemoModeContext 로 ExamPage 가 판단)
 // 뿐이다. 주소는 바깥 주소(/demo, /demo/admin)를 유지하고 안쪽은 MemoryRouter 로 돈다.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { MemoryRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -18,6 +18,32 @@ import { demoBackend, ORG_ID, APPLICANT_SESSION, APPLICANT_USER, ADMIN_USER } fr
 import { DemoModeContext } from './DemoMode';
 import { DemoBar } from './DemoBar';
 import { productRoutes } from '@/App';
+
+// 랜딩의 제품 미리보기 칸 안에서 열릴 때(?embed=1)는 체험 띠를 빼고, ?open=agent 면 작업형 문항의 작업 공간까지 열어 둔다.
+const query = new URLSearchParams(window.location.search);
+const embedded = query.has('embed');
+
+/** 사람이 누르는 순서 그대로 눌러 첫 화면을 맞춘 뒤, 바깥 페이지에 준비됐다고 알린다 */
+function EmbedStarter() {
+  useEffect(() => {
+    const steps = query.get('open') === 'agent' ? ['button[aria-label^="문항 4"]', '작업 공간 열기'] : [];
+    let tries = 0;
+    const find = (s: string) => s.startsWith('button')
+      ? document.querySelector<HTMLButtonElement>(s)
+      : [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === s);
+    const timer = window.setInterval(() => {
+      const button = steps.length ? find(steps[0]) : null;
+      if (button) { button.click(); steps.shift(); }
+      const drawn = document.querySelector('.demo-shell h1, .demo-shell h2');
+      if ((steps.length === 0 && drawn && !button) || ++tries > 80) {
+        window.clearInterval(timer);
+        window.parent.postMessage({ type: 'aihrd-demo-ready' }, window.location.origin);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, []);
+  return null;
+}
 
 const mode: 'applicant' | 'admin' = window.location.pathname.startsWith('/demo/admin') ? 'admin' : 'applicant';
 
@@ -59,7 +85,7 @@ export default function DemoApp() {
                 가둬 두려고 transform 으로 고정 위치의 기준을 이 상자로 바꾸고, 높이 단위를 상자에 맞춘다. */}
             <style>{`.demo-shell .h-svh{height:100%!important}.demo-shell .min-h-svh,.demo-shell .min-h-screen{min-height:100%!important}`}</style>
             <div className="flex h-screen flex-col overflow-hidden">
-              <DemoBar mode={mode} />
+              {embedded ? <EmbedStarter /> : <DemoBar mode={mode} />}
               <div className="demo-shell relative min-h-0 flex-1 overflow-auto" style={{ transform: 'translateZ(0)' }}>
                 <MemoryRouter initialEntries={[start]}>
                   <Routes>
