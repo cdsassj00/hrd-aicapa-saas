@@ -1797,12 +1797,13 @@ export default function ExamPage() {
 
         {/* AI 작업 공간(샌드박스 문항만) — 나란히·띄우기·크게·내리기(AgentWorkspaceFrame).
             이 상자 안에서만 움직이므로 상단 시계, 왼쪽 문항 목록·감독 카메라, 하단 제출은 가리지 않는다. */}
-        {hasAgent && sessionId && question?.id && (
+        {sessionId && question?.id && questions.some((q) => q.tool_req === 'code_sandbox') && (
           <ExamAgentPanel
+            active={hasAgent}
             sessionId={sessionId}
             questionId={question.id}
             questionLabel={`${currentQ + 1}번 문항`}
-            onFilesChange={(f) => setAgentFiles((prev) => ({ ...prev, [question.id]: f }))}
+            onFilesChange={(f, qid) => setAgentFiles((prev) => ({ ...prev, [qid]: f }))}
           />
         )}
         </div>

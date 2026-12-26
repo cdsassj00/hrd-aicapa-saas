@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import {
   isUnmodifiedTaskFile, markTaskFiles, readTaskFiles, taskFilesNotice,
 } from '../../supabase/functions/_shared/taskFiles';
@@ -76,7 +76,36 @@ describe('AI 작업 공간 — 작업 폴더', () => {
     expect(await screen.findAllByText('과제 자료')).toHaveLength(2);
     expect(screen.getByText(/제출은 문항 아래/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^제출$/ })).toBeNull();
-    await waitFor(() => expect(onFiles).toHaveBeenLastCalledWith(listed));
+    await waitFor(() => expect(onFiles).toHaveBeenLastCalledWith(listed, 'q1'));
+  });
+
+  it('문항을 옮겨도 대화가 남고, 늦게 온 답은 물어본 문항에 붙는다', async () => {
+    let reply: (v: unknown) => void = () => {};
+    invoke.mockImplementation((_fn: string, opts: { body: { action: string; question_id: string } }) => {
+      if (opts.body.action === 'start') return Promise.resolve({ data: { agent_id: `ag-${opts.body.question_id}` }, error: null });
+      if (opts.body.action === 'chat') return new Promise((r) => { reply = r; });
+      return Promise.resolve({ data: { files: [] }, error: null });
+    });
+    const { rerender } = render(<ExamAgentPanel sessionId="s1" questionId="q1" />);
+    fireEvent.click(await screen.findByRole('button', { name: /작업 공간 열기/ }));
+    const box = await screen.findByPlaceholderText('AI에게 지시할 내용을 입력하세요');
+    fireEvent.change(box, { target: { value: '1번 문항 질문' } });
+    fireEvent.click(screen.getByRole('button', { name: '보내기' }));
+
+    // 답을 기다리는 사이 다른 작업형 문항으로
+    rerender(<ExamAgentPanel sessionId="s1" questionId="q2" />);
+    expect(screen.queryByText('1번 문항 질문')).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /작업 공간 열기/ }));
+    await screen.findByPlaceholderText('AI에게 지시할 내용을 입력하세요');
+    await act(async () => { reply({ data: { reply: '1번 문항 답변' }, error: null }); });
+    expect(screen.queryByText('1번 문항 답변')).toBeNull();
+
+    // 작업 공간이 없는 문항을 거쳐 돌아와도 그대로다
+    rerender(<ExamAgentPanel sessionId="s1" questionId="q3" active={false} />);
+    expect(screen.queryByLabelText('AI 작업 공간')).toBeNull();
+    rerender(<ExamAgentPanel sessionId="s1" questionId="q1" />);
+    expect(screen.getByText('1번 문항 질문')).toBeInTheDocument();
+    expect(screen.getByText('1번 문항 답변')).toBeInTheDocument();
   });
 });
 

@@ -67,6 +67,7 @@ export default function AgentWorkspaceFrame({ questionId, busy, replies, childre
 
   useEffect(() => {
     setWanted((m) => (m === 'full' || m === 'min' ? prefs.base : m));
+    seen.current = replies;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 문항이 바뀔 때만
   }, [questionId]);
 
