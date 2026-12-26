@@ -3,7 +3,7 @@
 // 안에 든 작업 공간(대화·파일 목록)은 모드가 바뀌어도 같은 자리에 마운트돼 있어야 한다.
 // 다시 마운트되면 대화가 사라지므로, 모드마다 다른 요소를 그리지 않고 한 상자의 위치만 바꾼다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { Bot, Loader2, Maximize2, Minimize2, Minus, PanelRight, PictureInPicture2 } from 'lucide-react';
+import { Loader2, Maximize2, Minimize2, Minus, PanelRight, PictureInPicture2, Sparkle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   clampDock, clampRect, defaultFloat, effectiveMode, isNarrow, parsePrefs, resizeRect, DOCK_DEFAULT,
@@ -124,7 +124,7 @@ export default function AgentWorkspaceFrame({ questionId, busy, replies, childre
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-white/90 hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {icon}
     </button>
@@ -168,9 +168,11 @@ export default function AgentWorkspaceFrame({ questionId, busy, replies, childre
           onPointerDown={(e) => drag(e, 'col-resize', (dx) => setDock(dock - dx))}
           onDoubleClick={() => setDock(DOCK_DEFAULT)}
           onKeyDown={onSeparatorKey}
-          className="group relative w-2 shrink-0 cursor-col-resize touch-none bg-border/60 transition-colors hover:bg-primary/40 focus-visible:bg-primary/40 focus-visible:outline-none active:bg-primary/60"
+          className="group relative w-2 shrink-0 cursor-col-resize touch-none bg-muted focus-visible:outline-none"
         >
-          <span className="absolute left-1/2 top-1/2 h-10 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/40 group-hover:bg-primary" />
+          {/* 보이는 것은 얇은 선 하나, 잡히는 폭은 8px */}
+          <span className="absolute inset-y-0 left-0 w-px bg-border transition-colors group-hover:w-0.5 group-hover:bg-primary group-focus-visible:w-0.5 group-focus-visible:bg-primary group-active:bg-primary" />
+          <span className="absolute left-1/2 top-1/2 h-9 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-input group-hover:bg-primary group-focus-visible:bg-primary" />
         </div>
       )}
       <section
@@ -182,7 +184,7 @@ export default function AgentWorkspaceFrame({ questionId, busy, replies, childre
           mode === 'min' ? 'hidden' : 'flex',
           mode === 'dock' && 'relative shrink-0',
           mode === 'full' && 'absolute inset-0 z-30',
-          mode === 'float' && 'absolute z-30 overflow-hidden rounded-2xl shadow-2xl ring-1 ring-indigo-900/20',
+          mode === 'float' && 'absolute z-30 overflow-hidden rounded-xl border shadow-[0_18px_60px_rgba(20,28,45,.18)]',
         )}
         style={mode === 'dock' ? { width: dock } : mode === 'float' ? { left: float.x, top: float.y, width: float.w, height: float.h } : undefined}
       >
@@ -200,11 +202,11 @@ export default function AgentWorkspaceFrame({ questionId, busy, replies, childre
         <button
           type="button"
           onClick={() => setWanted(narrow ? 'full' : prefs.base)}
-          className="absolute bottom-4 right-4 z-30 flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-700 to-violet-700 py-2.5 pl-3 pr-4 text-[13px] font-semibold text-white shadow-xl transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
+          className="absolute bottom-4 right-4 z-30 flex items-center gap-2 rounded-full bg-foreground py-2.5 pl-3.5 pr-4 text-[14px] font-semibold text-background shadow-lg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkle className="h-4 w-4" />}
           {busy ? 'AI 작업 중…' : unread ? 'AI 답변이 도착했습니다' : 'AI 작업 공간 열기'}
-          {unread && !busy && <span className="h-2 w-2 rounded-full bg-amber-300" />}
+          {unread && !busy && <span className="h-2 w-2 rounded-full bg-primary" />}
         </button>
       )}
     </>

@@ -13,7 +13,7 @@ export type Edge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 export interface WindowPrefs { base: BaseMode; dock: number; float: Rect | null }
 
 export const DOCK_MIN = 360;
-export const DOCK_DEFAULT = 460;
+export const DOCK_DEFAULT = 440;
 /** 나란히 볼 때 문항 칸에 남기는 최소 폭 */
 export const QUESTION_MIN = 380;
 export const FLOAT_MIN_W = 360;

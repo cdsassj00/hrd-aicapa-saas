@@ -70,6 +70,8 @@
     --status-closed: 217 10% 46.5%;  /* #6b7482 */
     --status-closed-bg: 216 26% 96.3%;  /* #f3f5f8 */
 
+    --chat-user: 215 33% 94%;        /* #e8edf5 응시자 말풍선 */
+
     /* 차트 — 강조하지 않는 막대 */
     --chart-idle: 218 25% 87%;       /* #d6dce6 */
     --chart-mute: 217 18% 70%;       /* #a6b1c2 */
@@ -136,6 +138,7 @@
     --status-closed: 240 2% 61%;
     --status-closed-bg: 240 2% 18%;
 
+    --chat-user: 220 14% 22%;
     --chart-idle: 220 8% 30%;
     --chart-mute: 218 12% 52%;
 

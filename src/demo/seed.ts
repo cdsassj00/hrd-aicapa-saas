@@ -272,7 +272,7 @@ const rpc: Record<string, RpcHandler> = {
 /** AI 작업 공간(exam-agent) 흉내 — 대화만 실제 체험 엔드포인트(demo-chat, 3턴 제한)를 부른다 */
 function agentEmulator(realInvoke: (name: string, o: any) => Promise<any>): FnHandler {
   const W = '/home/user/work';
-  const files = [{ path: `${W}/orders_2026Q2.csv`, name: 'orders_2026Q2.csv', bytes: 24576, isDir: false, task_material: true }];
+  const files = [{ path: `${W}/orders_2026Q2.csv`, name: 'orders_2026Q2.csv', bytes: new TextEncoder().encode(TASK_CSV).length, isDir: false, task_material: true }];
   const submitted = new Set<string>();
   const history: { role: 'user' | 'assistant'; content: string }[] = [];
   const enc = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));

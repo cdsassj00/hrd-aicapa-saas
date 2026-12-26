@@ -21,22 +21,22 @@ const components: Components = {
   ),
   img: ({ alt }) => <span className="text-muted-foreground">[이미지{alt ? `: ${alt}` : ''}]</span>,
   hr: () => <hr className="my-3 border-border" />,
-  blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-primary/40 pl-3 text-muted-foreground">{children}</blockquote>,
+  blockquote: ({ children }) => <blockquote className="my-2 border-l-2 border-input pl-3 text-muted-foreground">{children}</blockquote>,
   code: ({ className, children }) => {
     const block = /language-/.test(className ?? '') || String(children).includes('\n');
     return block
       ? <code className={`${className ?? ''} block`}>{children}</code>
-      : <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12.5px]">{children}</code>;
+      : <code className="rounded border bg-background px-1 py-0.5 font-mono text-[12.5px]">{children}</code>;
   },
   pre: ({ children }) => (
-    <pre className="my-2 overflow-x-auto rounded-lg bg-slate-900 px-3 py-2.5 font-mono text-[12px] leading-relaxed text-slate-100">{children}</pre>
+    <pre className="my-2 overflow-x-auto rounded-lg border bg-background px-3.5 py-3 font-mono text-[12.5px] leading-relaxed">{children}</pre>
   ),
   table: ({ children }) => (
-    <div className="my-2 overflow-x-auto rounded-lg border">
+    <div className="my-2 overflow-x-auto rounded-lg border bg-background">
       <table className="w-full border-collapse text-[12.5px]">{children}</table>
     </div>
   ),
-  thead: ({ children }) => <thead className="bg-muted/60">{children}</thead>,
+  thead: ({ children }) => <thead className="bg-muted">{children}</thead>,
   th: ({ children }) => <th className="whitespace-nowrap border-b px-2.5 py-1.5 text-left font-semibold">{children}</th>,
   td: ({ children }) => <td className="border-b px-2.5 py-1.5 align-top last:border-b-0">{children}</td>,
 };

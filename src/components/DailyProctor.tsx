@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import DailyIframe, { DailyCall } from '@daily-co/daily-js';
-import { Card, CardContent } from '@/components/ui/card';
 import { Video, VideoOff, Monitor, MonitorOff, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -302,27 +301,26 @@ export default function DailyProctor({ examId, userName, sessionId, preferredVid
 
 
   return (
-    <Card>
-      <CardContent className="p-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[12px] font-medium">🎥 감독 연결</h3>
+    <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <h3 className="text-[13px] font-medium">감독 연결</h3>
           <div className="flex items-center gap-2">
             {allowNoWebcam ? (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">웹캠 면제</span>
+              <span className="text-[11.5px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">웹캠 면제</span>
             ) : (
               <div className="flex items-center gap-1">
                 {camOn ? <Video className="h-3.5 w-3.5 text-success" /> : <VideoOff className="h-3.5 w-3.5 text-muted-foreground" />}
-                <span className={cn("text-[10px] font-medium", camOn ? "text-success" : "text-muted-foreground")}>
+                <span className={cn("text-[11.5px] font-medium", camOn ? "text-success" : "text-muted-foreground")}>
                   {camOn ? '캠' : '캠 꺼짐'}
                 </span>
               </div>
             )}
             {allowNoScreenShare ? (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">화면공유 면제</span>
+              <span className="text-[11.5px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">화면공유 면제</span>
             ) : (
               <div className="flex items-center gap-1">
                 {screenOn ? <Monitor className="h-3.5 w-3.5 text-success" /> : <MonitorOff className="h-3.5 w-3.5 text-muted-foreground" />}
-                <span className={cn("text-[10px] font-medium", screenOn ? "text-success" : "text-muted-foreground")}>
+                <span className={cn("text-[11.5px] font-medium", screenOn ? "text-success" : "text-muted-foreground")}>
                   {screenOn ? '화면' : '화면 꺼짐'}
                 </span>
               </div>
@@ -330,7 +328,7 @@ export default function DailyProctor({ examId, userName, sessionId, preferredVid
           </div>
         </div>
 
-        <div className="aspect-video bg-foreground/5 rounded-md overflow-hidden border relative">
+        <div className="aspect-video rounded-lg bg-secondary overflow-hidden border relative">
           <video ref={videoRef} autoPlay playsInline muted className={cn("w-full h-full object-cover", (!camOn || allowNoWebcam) && "hidden")} />
           {(allowNoWebcam || (!camOn && !joining)) && (
             <div className="absolute inset-0 flex items-center justify-center">
@@ -340,25 +338,24 @@ export default function DailyProctor({ examId, userName, sessionId, preferredVid
           {!allowNoWebcam && joining && (
             <div className="absolute inset-0 flex items-center justify-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-              <span className="text-[11px] text-muted-foreground">연결 중...</span>
+              <span className="text-[12.5px] text-muted-foreground">연결 중...</span>
             </div>
           )}
         </div>
 
-        {error && <p className="text-[11px] text-destructive whitespace-pre-line">{error}</p>}
+        {error && <p className="text-[12px] text-destructive whitespace-pre-line">{error}</p>}
 
         {joined && !screenOn && !allowNoScreenShare && (
-          <Button variant="outline" size="sm" className="w-full text-[11px] gap-1" onClick={startScreenShare}>
+          <Button variant="outline" size="sm" className="w-full gap-1 text-[12.5px]" onClick={startScreenShare}>
             <Monitor className="h-3 w-3" /> 화면 공유 시작
           </Button>
         )}
 
         {!joined && !joining && (
-          <Button variant="outline" size="sm" className="w-full text-[11px] gap-1" onClick={reconnect}>
+          <Button variant="outline" size="sm" className="w-full gap-1 text-[12.5px]" onClick={reconnect}>
             <Video className="h-3 w-3" /> 감독 재연결
           </Button>
         )}
-      </CardContent>
-    </Card>
+    </div>
   );
 }

@@ -29,7 +29,7 @@ function One({ label, kind, k, onRetry }: { label: string; kind: Kind; k: KindSt
   return (
     <span className="inline-flex items-center gap-1">
       <span
-        className={cn('inline-flex items-center gap-1 text-[11px] font-medium', color)}
+        className={cn('inline-flex items-center gap-1 text-[13px] font-medium', color)}
         title={
           k.lastError
             ? `최근 오류: ${k.lastError}`
@@ -42,7 +42,7 @@ function One({ label, kind, k, onRetry }: { label: string; kind: Kind; k: KindSt
           <CloudOff className="h-3 w-3" />
         )}
         <span>{label}</span>
-        <span className="font-mono">
+        <span>
           {k.uploaded}
           {fail && <span className="text-destructive">/×{k.failed}</span>}
         </span>
@@ -53,7 +53,7 @@ function One({ label, kind, k, onRetry }: { label: string; kind: Kind; k: KindSt
           disabled={!canRetry}
           onClick={() => canRetry && onRetry?.(kind)}
           className={cn(
-            'inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-[10px] font-medium',
+            'inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-[12px] font-medium',
             'border-destructive/40 text-destructive hover:bg-destructive/10 disabled:opacity-60 disabled:cursor-not-allowed',
           )}
           title={`실패 ${k.pending}건 재시도`}
@@ -72,9 +72,9 @@ function One({ label, kind, k, onRetry }: { label: string; kind: Kind; k: KindSt
 
 export default function RecordingStatusBadge({ status, onRetry, className }: Props) {
   return (
-    <div className={cn('flex items-center gap-2 px-2 py-1 rounded-md border bg-card', className)}>
-      <CloudUpload className="h-3.5 w-3.5 text-muted-foreground" />
-      <span className="text-[10px] text-muted-foreground">녹화</span>
+    <div className={cn('flex items-center gap-2.5 whitespace-nowrap', className)}>
+      <CloudUpload className="h-4 w-4 text-muted-foreground" strokeWidth={1.7} />
+      <span className="text-[13px] text-muted-foreground">녹화</span>
       <One label="캠" kind="webcam" k={status.webcam} onRetry={onRetry} />
       <One label="화면" kind="screen" k={status.screen} onRetry={onRetry} />
     </div>

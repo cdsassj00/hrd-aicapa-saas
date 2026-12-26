@@ -13,7 +13,7 @@ import { useCallback, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Bot, Loader2, Play, RefreshCw } from 'lucide-react';
+import { Loader2, Play, RefreshCw } from 'lucide-react';
 import AgentWorkspaceFrame from './AgentWorkspaceFrame';
 import AgentChatView, { type ChatMsg, type WorkFile } from './AgentChatView';
 import { ArtifactPreviewDialog, base64ToBytes, downloadBytes, usePreview } from './ArtifactPreview';
@@ -229,16 +229,13 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
   const intro = (
     <>
       {!agentId && !starting && (
-        <div className="mx-auto max-w-sm rounded-2xl border bg-card p-5 text-center shadow-sm">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500">
-            <Bot className="h-5 w-5 text-white" />
-          </div>
-          <p className="text-[14px] font-semibold">이 문항은 AI와 함께 풉니다</p>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">
+        <div className="rounded-[9px] border bg-background p-5">
+          <p className="text-[15px] font-semibold">이 문항은 AI와 함께 풉니다</p>
+          <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
             작업 공간을 열면 AI가 과제 자료를 읽고, 코드를 실행하고, 결과 파일을 만듭니다.
           </p>
-          <Button onClick={() => void start()} className="mt-4 w-full gap-2">
-            <Play className="h-4 w-4" /> 작업 공간 열기
+          <Button onClick={() => void start()} className="mt-4 w-full">
+            <Play strokeWidth={1.7} /> 작업 공간 열기
           </Button>
         </div>
       )}
@@ -248,9 +245,9 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         </div>
       )}
       {expired && agentId && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12.5px] text-amber-800">
+        <div role="alert" className="rounded-[9px] border border-warning/40 bg-background p-4 text-[13.5px] text-warning">
           샌드박스 수명이 끝났습니다. 대화 기록은 남아 있고 작업 폴더는 비워집니다.
-          <Button onClick={() => void start()} size="sm" variant="secondary" className="mt-2 w-full gap-2">
+          <Button onClick={() => void start()} size="sm" variant="outline" className="mt-3 w-full gap-2 text-foreground">
             <RefreshCw className="h-3.5 w-3.5" /> 다시 열기
           </Button>
         </div>
@@ -300,7 +297,7 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         placeholder={agentId ? 'AI에게 지시할 내용을 입력하세요' : '작업 공간을 먼저 열어 주세요'}
         onUpload={() => fileRef.current?.click()}
         uploading={uploading}
-        footnote="Enter 보내기 · Shift+Enter 줄바꿈"
+        footnote="Shift+Enter 줄바꿈"
       />
       )}
       </AgentWorkspaceFrame>

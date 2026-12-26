@@ -1,7 +1,7 @@
 // [제출] 칸의 "제출할 결과물" 목록 화면 부품 — 실제 응시(AgentSubmitPicker)와 공개 체험이 같이 쓴다.
 // 서버 연결(제출·취소)은 부모가 onToggle 로 맡는다.
 import { Checkbox } from '@/components/ui/checkbox';
-import { FileCheck2, Loader2 } from 'lucide-react';
+import { AlertTriangle, FileCheck2, Loader2 } from 'lucide-react';
 import type { WorkFile } from './AgentChatView';
 import { FINAL_ONLY_NOTICE } from './submitGuidance';
 
@@ -24,28 +24,29 @@ export default function SubmitPickerView({ files, submitted, busyPath, onToggle 
   ];
 
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="rounded-[9px] border bg-card p-4">
       <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <FileCheck2 className="h-4 w-4 text-primary" />
-        <span className="text-[13px] font-semibold">제출할 결과물</span>
-        <span className="text-[11.5px] text-muted-foreground">AI 작업 공간에서 만든 파일 중 답안으로 낼 것을 고르세요</span>
+        <FileCheck2 className="h-[18px] w-[18px]" strokeWidth={1.7} />
+        <span className="text-[14px] font-semibold">제출할 결과물</span>
+        <span className="text-[13px] text-muted-foreground">AI 작업 공간에서 만든 파일 중 답안으로 낼 것을 고르세요</span>
       </div>
       {candidates.length === 0 ? (
-        <p className="rounded-lg bg-muted/50 px-3 py-3 text-[12.5px] text-muted-foreground">
+        <p className="rounded-lg bg-muted px-3.5 py-3 text-[13px] text-muted-foreground">
           아직 만든 결과물이 없습니다. AI 작업 공간에서 결과 파일을 만들면 여기에 나타납니다.
           (과제 자료는 제출 대상이 아닙니다.)
         </p>
       ) : (
         <>
-        <p className="mb-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] leading-relaxed text-amber-900 dark:text-amber-200">
-          {FINAL_ONLY_NOTICE}
+        <p className="mb-3 flex items-start gap-2 text-[13px] leading-relaxed text-warning">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.8} />
+          <span>{FINAL_ONLY_NOTICE}</span>
         </p>
         <ul className="space-y-1.5">
           {candidates.map((f) => {
             const on = submitted.includes(f.path);
             return (
               <li key={f.path}>
-                <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[13px] ${on ? 'border-primary/40 bg-primary/5' : 'hover:bg-muted/40'}`}>
+                <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-[14px] ${on ? 'border-primary bg-sidebar-accent' : 'hover:bg-muted'}`}>
                   <Checkbox
                     checked={on}
                     disabled={busyPath === f.path}
@@ -53,10 +54,10 @@ export default function SubmitPickerView({ files, submitted, busyPath, onToggle 
                     aria-label={`${f.name} 제출`}
                   />
                   <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                  {f.bytes > 0 && <span className="shrink-0 text-[11px] text-muted-foreground">{f.bytes.toLocaleString()}B</span>}
+                  {f.bytes > 0 && <span className="shrink-0 text-[12.5px] text-muted-foreground">{f.bytes.toLocaleString()}B</span>}
                   {busyPath === f.path
                     ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-                    : on && <span className="shrink-0 text-[11px] font-semibold text-primary">제출됨</span>}
+                    : on && <span className="shrink-0 text-[12.5px] font-semibold text-primary">제출됨</span>}
                 </label>
               </li>
             );
