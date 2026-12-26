@@ -32,7 +32,7 @@ export default function SubmitPickerView({ files, submitted, busyPath, onToggle 
       </div>
       {candidates.length === 0 ? (
         <p className="rounded-lg bg-muted/50 px-3 py-3 text-[12.5px] text-muted-foreground">
-          아직 만든 결과물이 없습니다. 오른쪽 AI 작업 공간에서 결과 파일을 만들면 여기에 나타납니다.
+          아직 만든 결과물이 없습니다. AI 작업 공간에서 결과 파일을 만들면 여기에 나타납니다.
           (과제 자료는 제출 대상이 아닙니다.)
         </p>
       ) : (

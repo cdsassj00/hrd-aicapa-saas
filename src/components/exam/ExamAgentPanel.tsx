@@ -14,6 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Bot, Loader2, Play, RefreshCw } from 'lucide-react';
+import AgentWorkspaceFrame from './AgentWorkspaceFrame';
 import AgentChatView, { type ChatMsg, type WorkFile } from './AgentChatView';
 import { ArtifactPreviewDialog, base64ToBytes, downloadBytes, usePreview } from './ArtifactPreview';
 import { taskFilesNotice } from '../../../supabase/functions/_shared/taskFiles';
@@ -261,7 +262,11 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
           e.target.value = '';
         }}
       />
+      <AgentWorkspaceFrame questionId={questionId} busy={busy || starting} replies={msgs.filter((m) => m.role === 'assistant').length}>
+      {({ actions, headerProps }) => (
       <AgentChatView
+        actions={actions}
+        headerProps={headerProps}
         status={
           (questionLabel ? `${questionLabel} · ` : '') +
           (expired ? '샌드박스 만료' : agentId ? '샌드박스 연결됨' : '준비 중') +
@@ -285,8 +290,10 @@ export default function ExamAgentPanel({ sessionId, questionId, questionLabel, o
         placeholder={agentId ? 'AI에게 지시할 내용을 입력하세요' : '작업 공간을 먼저 열어 주세요'}
         onUpload={() => fileRef.current?.click()}
         uploading={uploading}
-        footnote="Enter 보내기 · Shift+Enter 줄바꿈 · 대화와 실행 과정은 모두 기록되어 채점에 반영됩니다"
+        footnote="Enter 보내기 · Shift+Enter 줄바꿈"
       />
+      )}
+      </AgentWorkspaceFrame>
     </>
   );
 }

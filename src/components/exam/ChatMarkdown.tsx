@@ -2,6 +2,7 @@
 //
 // 보안: 모델 출력은 신뢰하지 않는다. HTML 은 그대로 넣지 않는다(rehype-raw 쓰지 않음),
 // 링크는 새 탭 + noopener, 이미지는 그리지 않고 대체 글자만 보인다.
+import { memo } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -40,10 +41,11 @@ const components: Components = {
   td: ({ children }) => <td className="border-b px-2.5 py-1.5 align-top last:border-b-0">{children}</td>,
 };
 
-export default function ChatMarkdown({ text }: { text: string }) {
+// 창 크기를 끄는 동안 대화 전체가 다시 그려지지 않게 글이 같으면 건너뛴다.
+export default memo(function ChatMarkdown({ text }: { text: string }) {
   return (
     <div className="min-w-0 break-words text-[14px] leading-relaxed">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{text}</ReactMarkdown>
     </div>
   );
-}
+});
