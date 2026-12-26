@@ -129,7 +129,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
       status: 'open', exam_date: iso(-30), duration_minutes: 60, pass_score: 70, is_test_mode: false, onsite_mode: false,
       phased_enabled: false, use_absolute_end: false, proctoring: true, require_identity: false, skip_face_match: true,
       custom_texts: {}, alert_event_types: ['tab_switch', 'face_missing', 'multiple_faces'], registration_mode: 'invite_only',
-      entry_start_minutes: 30, created_at: iso(-60 * 24 * 3),
+      entry_start_minutes: 30, created_at: iso(-60 * 24 * 30),
     }],
     questions: QS.map((q, i) => ({ ...q, org_id: ORG_ID, points: q.max_score, status: 'approved', tags: [], attachments: [], set_id: null, created_at: iso(-60 * 24 * 10 + i) })),
     exam_questions: QS.map((q, i) => ({ id: `eq${i}`, org_id: ORG_ID, exam_id: EXAM_ID, question_id: q.id, order_num: i + 1, points_override: null })),
@@ -167,7 +167,8 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
       id, exam_id: EXAM_ID, org_id: ORG_ID, applicant_id: `du${i}`,
       status: inProgress ? 'in_progress' : graded ? (score! >= 70 ? 'passed' : 'failed') : 'submitted',
       score_total: score, start_time: iso(-55 + i), submit_time: inProgress ? null : iso(-10 + i - 18),
-      submit_reason: inProgress ? null : 'manual', is_flagged: FLAGGED.includes(i), grade_level_id: null, created_at: iso(-60),
+      submit_reason: inProgress ? null : 'manual', is_flagged: FLAGGED.includes(i), grade_level_id: null,
+      created_at: iso(-60 - 60 * 24 * Math.floor((17 - i) * 1.4)), // 응시 신청은 시험 전 3주 남짓에 걸쳐 들어온다
     });
     if (!inProgress) {
       QS.forEach((q, k) => {
@@ -190,7 +191,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
   [...NAMES, '지원자 S', '지원자 T'].forEach((name, i) => t.exam_invitations.push({
     id: `dinv${i}`, exam_id: EXAM_ID, org_id: ORG_ID, email: `du${i}@demo.ai-hrd.com`, name,
     session_id: i < NAMES.length ? `ds${i}` : null, code_hash: `demo-${i}`,
-    sent_at: iso(-60 * 24 * 2), accepted_at: i < NAMES.length ? iso(-60 * 24) : null, created_at: iso(-60 * 24 * 2),
+    sent_at: iso(-60 * 24 * 28), accepted_at: i < NAMES.length ? iso(-60 * 24 * 27) : null, created_at: iso(-60 * 24 * 28),
   }));
   const events = ['tab_switch', 'face_missing', 'tab_switch', 'multiple_faces', 'tab_switch'];
   events.forEach((e, i) => t.monitoring_events.push({ id: `dme${i}`, session_id: `ds${[4, 4, 9, 16, 2][i]}`, org_id: ORG_ID, event_type: e, detected_at: iso(-40 + i * 6), created_at: iso(-40 + i * 6), details: {}, question_number: [2, 2, 1, 3, 2][i] }));

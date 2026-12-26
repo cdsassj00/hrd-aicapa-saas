@@ -18,7 +18,7 @@ import {
 
 const TYPE_LABEL: Record<string, string> = {
   multiple_choice: '객관식', short_answer: '단답형', essay: '서술형',
-  work_based: '실무형', file_upload: '파일 제출', practical: '실습형',
+  work_based: '작업형', file_upload: '파일 제출', practical: '실습형',
 };
 
 interface Row {
@@ -300,7 +300,7 @@ export default function CandidateReportPage() {
             <div className="mb-1 flex justify-between text-[12px] text-muted-foreground">
               <span>발행 {fmtDate(new Date().toISOString())}</span><span>세션 {session.id.slice(0, 8)}</span>
             </div>
-            이 리포트는 평가 결과를 요약한 참고 자료입니다. 서술형·실무형 문항 점수에는 AI 자동 채점이 포함될 수 있으며,
+            이 리포트는 평가 결과를 요약한 참고 자료입니다. 서술형·작업형 문항 점수에는 AI 자동 채점이 포함될 수 있으며,
             채용·배치 등 최종 결정은 담당자가 원 답안과 감독 기록을 함께 검토해 내려야 합니다.
             개인정보가 포함되어 있으므로 평가 목적 외 사용·외부 공유를 금합니다.
           </footer>
@@ -314,7 +314,7 @@ const EXACT = { printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } as 
 
 function SectionTitle({ title, note }: { title: string; note?: string }) {
   return (
-    <div className="mb-3.5 flex items-baseline justify-between gap-3">
+    <div className="mb-3.5 flex break-after-avoid items-baseline justify-between gap-3">
       <h2 className="text-[18px] font-semibold">{title}</h2>
       {note && <span className="text-[13px] text-muted-foreground print:hidden">{note}</span>}
     </div>

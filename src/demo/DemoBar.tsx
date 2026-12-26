@@ -5,7 +5,7 @@ export function DemoBar({ mode }: { mode: 'applicant' | 'admin' }) {
   const tab = (active: boolean) =>
     `flex items-center gap-1.5 rounded-md px-3 py-1 text-[12.5px] font-medium transition ${active ? 'bg-white text-[#171c26]' : 'text-[#bfc4cc] hover:text-white'}`;
   return (
-    <div className="relative z-50 flex h-11 shrink-0 items-center gap-3 bg-[#090b10] px-5 text-white md:px-[30px]">
+    <div className="relative z-50 flex h-11 print:hidden shrink-0 items-center gap-3 bg-[#090b10] px-5 text-white md:px-[30px]">
       <span className="text-[13px] font-semibold">체험 화면</span>
       <span className="hidden text-[12.5px] text-[#929ba9] md:inline">실제 서비스와 같은 화면입니다 · 예시 데이터 · 저장되지 않습니다</span>
       <nav className="ml-auto flex items-center gap-1 rounded-lg bg-white/10 p-0.5">

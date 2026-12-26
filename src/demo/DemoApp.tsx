@@ -84,9 +84,9 @@ export default function DemoApp() {
             {/* 실제 화면은 화면 전체(100vh·고정 사이드바)를 기준으로 짜여 있다. 체험 띠만큼 줄인 상자 안에
                 가둬 두려고 transform 으로 고정 위치의 기준을 이 상자로 바꾸고, 높이 단위를 상자에 맞춘다. */}
             <style>{`.demo-shell .h-svh{height:100%!important}.demo-shell .min-h-svh,.demo-shell .min-h-screen{min-height:100%!important}`}</style>
-            <div className="flex h-screen flex-col overflow-hidden">
+            <div className="flex h-screen flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
               {embedded ? <EmbedStarter /> : <DemoBar mode={mode} />}
-              <div className="demo-shell relative min-h-0 flex-1 overflow-auto" style={{ transform: 'translateZ(0)' }}>
+              <div className="demo-shell relative min-h-0 flex-1 overflow-auto [transform:translateZ(0)] print:overflow-visible print:transform-none">
                 <MemoryRouter initialEntries={[start]}>
                   <Routes>
                     {productRoutes}
