@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { AsciiMorphBackground } from '@/components/AsciiMorphBackground';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -64,7 +63,6 @@ export default function ResetPasswordPage() {
   if (!isRecovery) {
     return (
       <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
-        <AsciiMorphBackground />
         <Card className="w-full max-w-[420px] shadow-2xl relative z-10 bg-card/90 backdrop-blur-md border-border/50">
           <CardContent className="pt-6 text-center space-y-4">
             <p className="text-muted-foreground text-sm">비밀번호 재설정 링크를 확인하는 중...</p>
@@ -77,7 +75,6 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center relative overflow-hidden">
-      <AsciiMorphBackground />
       <Card className="w-full max-w-[420px] shadow-2xl relative z-10 bg-card/90 backdrop-blur-md border-border/50">
         <CardHeader className="text-center pb-2">
           <div className="flex justify-center mb-3">

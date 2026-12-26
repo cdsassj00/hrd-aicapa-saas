@@ -549,8 +549,8 @@ export default function ExamPage() {
     const thresholds: { sec: number; title: string; desc: string; variant?: 'default' | 'destructive' }[] = [
       { sec: 300, title: '⏰ 5분 남았습니다', desc: '시간이 종료되면 자동으로 제출됩니다. 마무리해 주세요.' },
       { sec: 180, title: '⏰ 3분 남았습니다', desc: '곧 자동 제출됩니다. 답안을 점검해 주세요.', variant: 'destructive' },
-      { sec: 60,  title: '⚠️ 1분 남았습니다', desc: '잠시 후 자동 제출됩니다.', variant: 'destructive' },
-      { sec: 30,  title: '⚠️ 30초 남았습니다', desc: '곧 자동 제출됩니다.', variant: 'destructive' },
+      { sec: 60,  title: '1분 남았습니다', desc: '잠시 후 자동 제출됩니다.', variant: 'destructive' },
+      { sec: 30,  title: '30초 남았습니다', desc: '곧 자동 제출됩니다.', variant: 'destructive' },
     ];
     for (const t of thresholds) {
       if (timeLeft !== null && timeLeft <= t.sec && timeLeft > 0 && !warnedRef.current[t.sec]) {
@@ -928,7 +928,7 @@ export default function ExamPage() {
             else console.error('[is_flagged update failed]', error);
           }
         })();
-        sonnerToast.warning('⚠️ 화면 공유가 중단되었습니다', {
+        sonnerToast.warning('화면 공유가 중단되었습니다', {
           description: '우측 패널에서 다시 공유해 주세요. 이 행위는 기록됩니다.',
           duration: 8000,
         });

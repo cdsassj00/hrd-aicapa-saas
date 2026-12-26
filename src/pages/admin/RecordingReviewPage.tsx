@@ -110,13 +110,14 @@ interface PlaybackLogRow {
 }
 
 const EVENT_COLOR: Record<string, string> = {
-  face_missing: 'bg-amber-500',
-  multiple_faces: 'bg-orange-500',
-  tab_switch: 'bg-red-500',
-  window_blur: 'bg-rose-500',
-  screen_share_off: 'bg-red-600',
-  screen_share_picker: 'bg-purple-500',
-  voice_detected: 'bg-blue-500',
+  // 종류는 옆의 글자로, 색은 심각도로만: 빨강 = 즉시 확인, 주황 = 주의, 회색 = 참고
+  face_missing: 'bg-warning',
+  multiple_faces: 'bg-destructive',
+  tab_switch: 'bg-destructive',
+  window_blur: 'bg-warning',
+  screen_share_off: 'bg-destructive',
+  screen_share_picker: 'bg-muted-foreground',
+  voice_detected: 'bg-warning',
 };
 
 const EVENT_LABEL: Record<string, string> = {
@@ -1162,10 +1163,10 @@ export default function RecordingReviewPage() {
                   <div className="mt-4 space-y-3">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
                       <span className="font-medium text-foreground">범례:</span>
-                      <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm bg-emerald-500/70" />정상 녹화 청크</span>
+                      <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm bg-primary/45" />정상 녹화 청크</span>
                       <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm bg-destructive/80" />이상 청크 (작음/짧음/단절)</span>
                       <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm bg-muted border" />녹화 누락 구간</span>
-                      <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-[2px] bg-red-500" />이벤트 마커</span>
+                      <span className="inline-flex items-center gap-1"><span className="inline-block h-3 w-[2px] bg-destructive" />이벤트 마커</span>
                       <span className="ml-auto inline-flex items-center gap-2">
                         <span>줌</span>
                         <Button size="sm" variant={timelineZoom === 0 ? 'secondary' : 'outline'} className="h-6 px-2 text-[10px]" onClick={() => setTimelineZoom(0)}>맞춤</Button>
@@ -1214,7 +1215,7 @@ export default function RecordingReviewPage() {
                                       onClick={() => selectChunk(kind, c, { autoPlay: playing })}
                                       className={cn(
                                         'absolute top-0 h-full border-r border-background/40 hover:opacity-80',
-                                        h?.ok ? 'bg-emerald-500/70' : 'bg-destructive/80',
+                                        h?.ok ? 'bg-primary/45' : 'bg-destructive/80',
                                         probe?.status === 'failed' && !isActive && 'ring-2 ring-destructive ring-inset',
                                         isActive && 'ring-2 ring-primary ring-inset',
                                       )}

@@ -43,7 +43,7 @@ export function DashboardLayout() {
         <div className="flex w-full flex-1">
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="flex-1 overflow-auto px-6 py-8 md:px-10">
+          <main className="app-main flex-1 overflow-auto px-6 py-8 md:px-10">
             <div className="mx-auto w-full max-w-[1180px]">
               <Outlet />
             </div>

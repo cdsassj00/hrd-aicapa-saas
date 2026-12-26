@@ -30,7 +30,7 @@ export default function McAnswerView({ options, correctAnswer, content }: {
               {circledLabel(i)} {optionText(opt, i)}
             </span>
             {i === chosenIndex && <Badge variant="secondary" className="shrink-0 text-[9px]">선택</Badge>}
-            {i === correctIndex && <Badge variant="outline" className="shrink-0 text-[9px] border-emerald-500 text-emerald-700">정답</Badge>}
+            {i === correctIndex && <Badge variant="outline" className="shrink-0 text-[9px] border-success text-success">정답</Badge>}
           </li>
         ))}
       </ul>

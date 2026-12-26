@@ -652,7 +652,7 @@ export default function GradingPage() {
                   <TableCell className="text-[12px] font-bold">{s.score_total ?? '-'}</TableCell>
                   <TableCell>
                     {s.score_total != null && (
-                      <Badge variant={s.score_total >= passScore ? 'default' : 'destructive'} className="text-[10px]">
+                      <Badge variant={s.score_total >= passScore ? 'default' : 'secondary'} className="text-[10px]">
                         {s.score_total >= passScore ? '합격' : '불합격'}
                       </Badge>
                     )}
@@ -702,7 +702,7 @@ export default function GradingPage() {
                 const scaled = maxTotal > 0 ? Math.round((currentTotal / maxTotal) * 100) : 0;
                 const pass = scaled >= currentPassScore;
                 return (
-                  <Badge variant={pass ? 'default' : 'destructive'} className="text-[10px]">
+                  <Badge variant={pass ? 'default' : 'secondary'} className="text-[10px]">
                     {pass ? '합격 예정' : '불합격 예정'}
                   </Badge>
                 );
@@ -882,8 +882,8 @@ export default function GradingPage() {
                             </div>
                           )}
                           {slot.rubric && (
-                            <div className="text-[11px] bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded p-2 whitespace-pre-wrap">
-                              <span className="text-amber-700 dark:text-amber-400 font-medium">채점기준: </span>
+                            <div className="text-[11px] bg-warning/10 border border-warning/30 rounded p-2 whitespace-pre-wrap">
+                              <span className="text-warning font-medium">채점기준: </span>
                               {slot.rubric}
                             </div>
                           )}

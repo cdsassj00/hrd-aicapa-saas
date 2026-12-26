@@ -137,12 +137,12 @@ export default function FaceCompareTestPage() {
       </div>
 
       {result && (
-        <Card className={result.error ? 'border-destructive/40' : result.match ? 'border-green-500/40' : 'border-yellow-500/40'}>
+        <Card className={result.error ? 'border-destructive/40' : result.match ? 'border-success/40' : 'border-warning/40'}>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               {result.error ? <XCircle className="h-4 w-4 text-destructive" /> :
-                result.match ? <CheckCircle2 className="h-4 w-4 text-green-600" /> :
-                <XCircle className="h-4 w-4 text-yellow-600" />}
+                result.match ? <CheckCircle2 className="h-4 w-4 text-success" /> :
+                <XCircle className="h-4 w-4 text-warning" />}
               결과 (AWS Rekognition)
             </CardTitle>
           </CardHeader>

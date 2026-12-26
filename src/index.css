@@ -292,3 +292,9 @@
   visibility: visible !important;
   opacity: 1 !important;
 }
+
+/* 운영 화면과 대화상자의 최소 글자 크기. 표·딱지에 9~12px 로 적힌 글자를 시안 기준(보조 12.5px, 표 13.5px)으로 올린다 */
+.app-main .text-\[9px\], .app-main .text-\[10px\], [role='dialog'] .text-\[9px\], [role='dialog'] .text-\[10px\] { font-size: 12px; }
+.app-main .text-\[11px\], [role='dialog'] .text-\[11px\] { font-size: 12.5px; }
+.app-main .text-\[12px\], [role='dialog'] .text-\[12px\] { font-size: 13.5px; }
+.app-main .text-\[13px\], [role='dialog'] .text-\[13px\] { font-size: 14px; }

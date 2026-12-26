@@ -1,14 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AsciiMorphBackground } from '@/components/AsciiMorphBackground';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { BrandMark } from '@/components/BrandMark';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Shield } from 'lucide-react';
 import { UserRole } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { FullscreenLoader } from '@/components/FullscreenLoader';
@@ -142,10 +141,8 @@ export default function LoginPage() {
   // 로그인 상태로 회원가입 진입 → 대시보드로 튕기지 않고 안내 카드를 보여준다.
   if (user && wantSignup) {
     return (
-      <div className="min-h-screen flex items-center justify-center relative overflow-hidden px-4">
-        <AsciiMorphBackground />
-        <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-background/30 via-background/65 to-background backdrop-blur-2xl" />
-        <Card className="w-full max-w-[400px] relative z-10 rounded-[28px] border-border/40 bg-card/70 backdrop-blur-2xl shadow-[0_24px_70px_-20px_rgba(0,0,0,0.45)]">
+      <div className="min-h-screen flex items-center justify-center bg-muted px-4 py-20">
+        <Card className="w-full max-w-[400px] relative z-10 rounded-xl">
           <CardHeader className="text-center pt-9 pb-3">
             <CardTitle className="text-[20px] font-semibold tracking-tight">이미 로그인되어 있습니다</CardTitle>
             <p className="text-[13px] text-muted-foreground mt-2">
@@ -154,14 +151,14 @@ export default function LoginPage() {
           </CardHeader>
           <CardContent className="flex flex-col gap-2.5 pb-8">
             <Button
-              className="w-full h-11 rounded-full text-[14px] font-medium"
+              className="w-full h-11 text-[15px] font-medium"
               onClick={async () => { await signOut(); }}
             >
               로그아웃하고 새 계정 만들기
             </Button>
             <Button
               variant="outline"
-              className="w-full h-11 rounded-full text-[14px]"
+              className="w-full h-11 text-[15px]"
               onClick={() => navigate(routes[role] || '/applicant', { replace: true })}
             >
               내 화면으로 이동
@@ -282,16 +279,11 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden px-4">
-      <AsciiMorphBackground />
-      {/* 애플풍: 배경을 차분하게 눌러주는 소프트 그라디언트 + 블러 */}
-      <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-background/30 via-background/65 to-background backdrop-blur-2xl" />
-      <Card className="w-full max-w-[400px] relative z-10 rounded-[28px] border-border/40 bg-card/70 backdrop-blur-2xl shadow-[0_24px_70px_-20px_rgba(0,0,0,0.45)]">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-8 bg-muted px-4 py-10">
+      <Card className="w-full max-w-[400px] relative z-10 rounded-xl">
         <CardHeader className="text-center pt-9 pb-3">
           <div className="flex justify-center mb-4">
-            <div className="h-14 w-14 rounded-[18px] bg-primary flex items-center justify-center shadow-lg shadow-primary/25">
-              <Shield className="h-7 w-7 text-primary-foreground" strokeWidth={2.2} />
-            </div>
+            <BrandMark size={34} />
           </div>
           <CardTitle className="text-[22px] font-semibold tracking-tight">{settings.title}</CardTitle>
           <p className="text-[13px] text-muted-foreground mt-1.5">{settings.subtitle}</p>
@@ -301,9 +293,9 @@ export default function LoginPage() {
           {guestInvite && !guestLoading ? (
             <div className="space-y-4">
               <div className="text-center space-y-1 pb-2 border-b">
-                <Badge className="text-[11px]">{guestInvite.examTitle}</Badge>
+                <Badge className="text-[13px]">{guestInvite.examTitle}</Badge>
                 <p className="text-[13px] text-muted-foreground">초대 링크를 통해 접속하셨습니다</p>
-                <p className="text-[12px] text-muted-foreground">
+                <p className="text-[14px] text-muted-foreground">
                   {otpStep === 'info' ? '이메일 인증 후 바로 시험에 참여할 수 있습니다' : '이메일로 전송된 6자리 인증코드를 입력하세요'}
                 </p>
               </div>
@@ -311,26 +303,26 @@ export default function LoginPage() {
               {otpStep === 'info' ? (
                 <div className="space-y-3">
                   <div className="space-y-2">
-                    <Label className="text-[12px]">이메일</Label>
-                    <Input value={guestInvite.email} disabled className="h-8 text-[12px] bg-muted" />
+                    <Label className="text-[14px]">이메일</Label>
+                    <Input value={guestInvite.email} disabled className="bg-muted" />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-[12px]">이름</Label>
-                    <Input value={name} onChange={e => setName(e.target.value)} placeholder="이름을 입력하세요" className="h-8 text-[12px]" />
+                    <Label className="text-[14px]">이름</Label>
+                    <Input value={name} onChange={e => setName(e.target.value)} placeholder="이름을 입력하세요"  />
                   </div>
                   {signupError && <p className="text-[13px] text-destructive font-medium">{signupError}</p>}
-                  <Button type="button" className="w-full h-11 rounded-full text-[14px] font-medium" disabled={otpSending} onClick={handleSendGuestOtp}>
+                  <Button type="button" className="w-full h-11 text-[15px] font-medium" disabled={otpSending} onClick={handleSendGuestOtp}>
                     {otpSending ? '발송 중...' : '인증코드 발송'}
                   </Button>
                 </div>
               ) : (
                 <form onSubmit={handleVerifyGuestOtp} className="space-y-3">
                   <div className="space-y-2">
-                    <Label className="text-[12px]">이메일</Label>
-                    <Input value={guestInvite.email} disabled className="h-8 text-[12px] bg-muted" />
+                    <Label className="text-[14px]">이메일</Label>
+                    <Input value={guestInvite.email} disabled className="bg-muted" />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-[12px]">인증코드 (6자리)</Label>
+                    <Label className="text-[14px]">인증코드 (6자리)</Label>
                     <Input
                       value={otpCode}
                       onChange={e => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
@@ -341,46 +333,46 @@ export default function LoginPage() {
                     />
                   </div>
                   {signupError && <p className="text-[13px] text-destructive font-medium">{signupError}</p>}
-                  <Button type="submit" className="w-full h-11 rounded-full text-[14px] font-medium" disabled={isLoading || otpCode.length !== 6}>
+                  <Button type="submit" className="w-full h-11 text-[15px] font-medium" disabled={isLoading || otpCode.length !== 6}>
                     {isLoading ? '인증 중...' : '인증 완료 · 시험 입장'}
                   </Button>
-                  <button type="button" className="w-full text-[11px] text-muted-foreground hover:text-primary" onClick={() => { setOtpStep('info'); setOtpCode(''); setSignupError(''); }}>
+                  <button type="button" className="w-full text-[13px] text-muted-foreground hover:text-primary" onClick={() => { setOtpStep('info'); setOtpCode(''); setSignupError(''); }}>
                     인증코드 다시 받기
                   </button>
                 </form>
               )}
 
-              <p className="text-center text-[11px] text-muted-foreground">
+              <p className="text-center text-[13px] text-muted-foreground">
                 이미 계정이 있나요?{' '}
                 <button type="button" className="text-primary underline" onClick={() => setGuestInvite(null)}>로그인</button>
               </p>
             </div>
           ) : (
           <Tabs defaultValue={searchParams.get('tab') === 'signup' ? 'signup' : 'login'}>
-            <TabsList className="grid w-full grid-cols-2 mb-5 h-10 rounded-full bg-muted/60 p-1">
-              <TabsTrigger value="login" className="rounded-full text-[13px]">로그인</TabsTrigger>
-              <TabsTrigger value="signup" className="rounded-full text-[13px]">회원가입</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 mb-5 h-11 p-1">
+              <TabsTrigger value="login" className="h-9 text-[14px]">로그인</TabsTrigger>
+              <TabsTrigger value="signup" className="h-9 text-[14px]">회원가입</TabsTrigger>
             </TabsList>
 
             <TabsContent value="login">
               <form onSubmit={handleLogin} className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-[12px] text-muted-foreground">이메일</Label>
-                  <Input value={email} onChange={e => setEmail(e.target.value)} placeholder="이메일을 입력하세요" type="email" className="h-11 rounded-xl" />
+                  <Label className="text-[14px] text-muted-foreground">이메일</Label>
+                  <Input value={email} onChange={e => setEmail(e.target.value)} placeholder="이메일을 입력하세요" type="email" className="h-11" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px] text-muted-foreground">비밀번호</Label>
-                  <Input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="비밀번호를 입력하세요" className="h-11 rounded-xl" />
+                  <Label className="text-[14px] text-muted-foreground">비밀번호</Label>
+                  <Input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="비밀번호를 입력하세요" className="h-11" />
                 </div>
                 {loginError && (
                   <p className="text-[13px] text-destructive font-medium">{loginError}</p>
                 )}
-                <Button type="submit" className="w-full h-11 rounded-full text-[14px] font-medium" disabled={isLoading}>
+                <Button type="submit" className="w-full h-11 text-[15px] font-medium" disabled={isLoading}>
                   {isLoading ? '로그인 중...' : '로그인'}
                 </Button>
                 <button
                   type="button"
-                  className="w-full text-[12px] text-muted-foreground hover:text-primary transition-colors"
+                  className="w-full text-[14px] text-muted-foreground hover:text-primary transition-colors"
                   onClick={async () => {
                     if (!email.trim()) {
                       setLoginError('비밀번호를 재설정할 이메일을 먼저 입력해주세요.');
@@ -403,12 +395,12 @@ export default function LoginPage() {
                 </button>
                 <div className="relative my-2">
                   <Separator />
-                  <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-[11px] text-muted-foreground">또는</span>
+                  <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-[13px] text-muted-foreground">또는</span>
                 </div>
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full gap-2 h-11 rounded-full"
+                  className="w-full gap-2 h-11"
                   disabled={isLoading}
                   onClick={() => handleOAuth('google', 'Google')}
                 >
@@ -423,7 +415,7 @@ export default function LoginPage() {
                 {/* 카카오 브랜드 가이드: 배경 #FEE500, 심볼·텍스트는 85% 불투명 검정 */}
                 <Button
                   type="button"
-                  className="w-full gap-2 h-11 rounded-full bg-[#FEE500] text-[rgba(0,0,0,0.85)] hover:bg-[#FADA0A]"
+                  className="w-full gap-2 h-11 bg-[#FEE500] text-[rgba(0,0,0,0.85)] hover:bg-[#FADA0A]"
                   disabled={isLoading}
                   onClick={() => handleOAuth('kakao', '카카오')}
                 >
@@ -441,20 +433,20 @@ export default function LoginPage() {
             <TabsContent value="signup">
               <form onSubmit={handleSignUp} className="space-y-3">
                 <div className="space-y-2">
-                  <Label className="text-[12px]">이메일 *</Label>
+                  <Label className="text-[14px]">이메일 *</Label>
                   <Input value={email} onChange={e => setEmail(e.target.value)} placeholder="이메일" type="email" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px]">비밀번호 *</Label>
+                  <Label className="text-[14px]">비밀번호 *</Label>
                   <Input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="8자 이상" />
                   {password && (() => {
                     const score = pwScore(password);
                     const meta = [
                       { label: '매우 약함', color: 'bg-destructive', text: 'text-destructive' },
                       { label: '약함', color: 'bg-destructive', text: 'text-destructive' },
-                      { label: '보통', color: 'bg-amber-500', text: 'text-amber-600' },
-                      { label: '강함', color: 'bg-emerald-500', text: 'text-emerald-600' },
-                      { label: '매우 강함', color: 'bg-emerald-500', text: 'text-emerald-600' },
+                      { label: '보통', color: 'bg-warning', text: 'text-warning' },
+                      { label: '강함', color: 'bg-success', text: 'text-success' },
+                      { label: '매우 강함', color: 'bg-success', text: 'text-success' },
                     ][score];
                     return (
                       <div className="space-y-1">
@@ -463,7 +455,7 @@ export default function LoginPage() {
                             <span key={i} className={`h-1 flex-1 rounded-full ${i < score ? meta.color : 'bg-muted'}`} />
                           ))}
                         </div>
-                        <div className="flex items-center justify-between text-[11px]">
+                        <div className="flex items-center justify-between text-[13px]">
                           <span className={meta.text}>비밀번호 강도: {meta.label}</span>
                           {password.length < 8 && <span className="text-muted-foreground">8자 이상 권장</span>}
                         </div>
@@ -472,43 +464,43 @@ export default function LoginPage() {
                   })()}
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px]">비밀번호 확인 *</Label>
+                  <Label className="text-[14px]">비밀번호 확인 *</Label>
                   <Input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="비밀번호를 다시 입력" />
                   {confirmPassword && confirmPassword !== password && (
-                    <p className="text-[11px] text-destructive">비밀번호가 일치하지 않습니다.</p>
+                    <p className="text-[13px] text-destructive">비밀번호가 일치하지 않습니다.</p>
                   )}
                   {confirmPassword && confirmPassword === password && (
-                    <p className="text-[11px] text-emerald-600">비밀번호가 일치합니다.</p>
+                    <p className="text-[13px] text-success">비밀번호가 일치합니다.</p>
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[12px]">이름 *</Label>
+                  <Label className="text-[14px]">이름 *</Label>
                   <Input value={name} onChange={e => setName(e.target.value)} placeholder="이름" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label className="text-[12px]">소속기관</Label>
+                    <Label className="text-[14px]">소속기관</Label>
                     <Input value={organization} onChange={e => setOrganization(e.target.value)} placeholder="기관명" />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-[12px]">부서</Label>
+                    <Label className="text-[14px]">부서</Label>
                     <Input value={department} onChange={e => setDepartment(e.target.value)} placeholder="부서명" />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label className="text-[12px]">직위</Label>
+                    <Label className="text-[14px]">직위</Label>
                     <Input value={position} onChange={e => setPosition(e.target.value)} placeholder="직위" />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-[12px]">연락처</Label>
+                    <Label className="text-[14px]">연락처</Label>
                     <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="010-0000-0000" />
                   </div>
                 </div>
                 {signupError && (
                   <p className="text-[13px] text-destructive font-medium">{signupError}</p>
                 )}
-                <Button type="submit" className="w-full h-11 rounded-full text-[14px] font-medium" disabled={isLoading}>
+                <Button type="submit" className="w-full h-11 text-[15px] font-medium" disabled={isLoading}>
                   {isLoading ? '가입 중...' : '회원가입'}
                 </Button>
               </form>
@@ -517,8 +509,8 @@ export default function LoginPage() {
           )}
         </CardContent>
       </Card>
-      <footer className="fixed bottom-0 left-0 right-0 py-5 pb-6 text-center z-10">
-        <div className="flex items-center justify-center gap-2 text-[11px] text-muted-foreground/70">
+      <footer className="text-center">
+        <div className="flex items-center justify-center gap-2 text-[13px] text-muted-foreground">
           {LEGAL.privacyUrl && (
             <>
               <a href={LEGAL.privacyUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">개인정보처리방침</a>

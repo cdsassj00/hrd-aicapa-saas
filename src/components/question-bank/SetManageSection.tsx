@@ -47,11 +47,11 @@ const slotTypeLabels: Record<string, string> = {
 };
 
 const slotTypeColors: Record<string, string> = {
-  text: 'bg-blue-50 text-blue-700 border-blue-200',
-  long_text: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  url: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  number: 'bg-amber-50 text-amber-700 border-amber-200',
-  file: 'bg-purple-50 text-purple-700 border-purple-200',
+  text: 'text-foreground',
+  long_text: 'text-foreground',
+  url: 'text-foreground',
+  number: 'text-foreground',
+  file: 'text-foreground',
 };
 
 export function SetManageSection({ refreshKey }: { refreshKey: number }) {
@@ -1362,7 +1362,7 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
           {/* 스키마 가이드 */}
           <details className="border rounded-md text-[11px]">
             <summary className="cursor-pointer px-2 py-1.5 bg-muted/40 select-none">
-              📘 필드 가이드 (펼쳐서 확인)
+              필드 가이드 (펼쳐서 확인)
             </summary>
             <pre className="p-2 font-mono whitespace-pre-wrap leading-relaxed text-[11px]">{`[세트 루트]
 title*        : string  세트 제목

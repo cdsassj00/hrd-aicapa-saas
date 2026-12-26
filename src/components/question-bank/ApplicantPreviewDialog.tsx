@@ -97,7 +97,7 @@ export default function ApplicantPreviewDialog({ open, onOpenChange, set, questi
                           <div key={s.id || i} className="flex items-center gap-2 text-[12px] border-b last:border-b-0 pb-1.5 last:pb-0">
                             <Badge variant="outline" className="text-[10px] shrink-0">{s.type}</Badge>
                             <span className="flex-1">{s.label}</span>
-                            {s.required && <Badge variant="outline" className="text-[10px] border-red-300 text-red-600">필수</Badge>}
+                            {s.required && <Badge variant="outline" className="text-[10px] border-destructive/30 text-destructive">필수</Badge>}
                             <span className="text-[11px] text-muted-foreground shrink-0">{s.max_score}점</span>
                           </div>
                         ))}

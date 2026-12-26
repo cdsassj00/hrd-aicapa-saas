@@ -189,7 +189,7 @@ export default function SeatPurchaseCard() {
                 <tr key={l.id} className="border-t">
                   <td className="py-1">{new Date(l.created_at).toLocaleString('ko-KR')}</td>
                   <td>{REASON[l.reason] ?? l.reason}{l.note ? ` · ${l.note}` : ''}</td>
-                  <td className={`text-right ${l.delta > 0 ? 'text-green-600' : ''}`}>{l.delta > 0 ? `+${l.delta}` : l.delta}</td>
+                  <td className={`text-right ${l.delta > 0 ? 'text-success' : ''}`}>{l.delta > 0 ? `+${l.delta}` : l.delta}</td>
                 </tr>
               ))}
             </tbody>

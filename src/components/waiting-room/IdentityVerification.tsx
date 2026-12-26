@@ -391,12 +391,12 @@ export default function IdentityVerification({ sessionId, verified, onVerified }
         const guide = FAILURE_GUIDES[code] ?? FAILURE_GUIDES.LOW_QUALITY;
         const isMismatch = code === 'MISMATCH';
         return (
-          <Card className={isMismatch ? 'border-destructive/40' : 'border-yellow-500/40'}>
+          <Card className={isMismatch ? 'border-destructive/40' : 'border-warning/40'}>
             <CardContent className="p-4 space-y-3">
               <div className="flex items-start gap-3">
                 {isMismatch
                   ? <XCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
-                  : <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0 mt-0.5" />}
+                  : <AlertTriangle className="h-5 w-5 text-warning shrink-0 mt-0.5" />}
                 <div className="flex-1 space-y-2">
                   <div>
                     <p className="text-[13px] font-medium">{guide.title}</p>

@@ -11,9 +11,9 @@ const actionLabels: Record<string, string> = {
   deleted: '삭제',
 };
 const actionColors: Record<string, string> = {
-  created: 'bg-green-100 text-green-700',
-  updated: 'bg-blue-100 text-blue-700',
-  deleted: 'bg-red-100 text-red-700',
+  created: 'bg-secondary text-foreground',
+  updated: 'bg-secondary text-foreground',
+  deleted: 'bg-destructive/10 text-destructive',
 };
 
 const fieldLabels: Record<string, string> = {

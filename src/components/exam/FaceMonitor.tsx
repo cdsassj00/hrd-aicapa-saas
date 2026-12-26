@@ -68,7 +68,7 @@ export default function FaceMonitor({ videoEl, sessionId, questionIndex, enabled
           consecutiveMissing.current++;
           if (notifyFaceMissing && consecutiveMissing.current >= CONSECUTIVE_MISSING_THRESHOLD && now - lastFaceMissingAlert.current > ALERT_COOLDOWN_MS) {
             lastFaceMissingAlert.current = now;
-            toast.warning('⚠️ 카메라에 얼굴이 감지되지 않습니다', {
+            toast.warning('카메라에 얼굴이 감지되지 않습니다', {
               description: '카메라 정면을 바라봐 주세요. 이 행위는 기록됩니다.',
               duration: 6000,
             });
@@ -82,7 +82,7 @@ export default function FaceMonitor({ videoEl, sessionId, questionIndex, enabled
           consecutiveMissing.current = 0;
           if (notifyMultipleFaces && now - lastMultipleFacesAlert.current > ALERT_COOLDOWN_MS) {
             lastMultipleFacesAlert.current = now;
-            toast.warning('⚠️ 복수 인원이 감지되었습니다', {
+            toast.warning('복수 인원이 감지되었습니다', {
               description: '혼자서 평가에 응시해 주세요. 이 행위는 기록됩니다.',
               duration: 6000,
             });

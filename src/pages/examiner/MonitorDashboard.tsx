@@ -222,7 +222,7 @@ export default function MonitorDashboard() {
             if (allowedEvents.has(newEvent.event_type)) {
               const label = eventTypeLabels[newEvent.event_type] || newEvent.event_type;
               const session = curSessions.find(s => s.id === newEvent.session_id);
-              toast.error(`🚨 부정행위 감지: ${session?.profile_name || '응시자'}`, {
+              toast.error(`부정행위 감지: ${session?.profile_name || '응시자'}`, {
                 description: `${label} 이벤트가 발생했습니다.`,
                 duration: 10000,
               });
@@ -261,7 +261,7 @@ export default function MonitorDashboard() {
           if (Date.now() - lastTime > 3000) {
             (window as any)[lastKey] = Date.now();
 
-            toast.info(`💬 ${session.profile_name}님 메시지`, {
+            toast.info(`${session.profile_name}님 메시지`, {
               description: msg.message.length > 50 ? msg.message.slice(0, 50) + '...' : msg.message,
               duration: 15000,
               position: 'bottom-left',
@@ -717,22 +717,22 @@ export default function MonitorDashboard() {
                   <div className="flex flex-wrap gap-1">
                     {eventCounts.multiple_faces > 0 && (
                       <Badge variant="destructive" className="text-[9px] px-1.5 py-0">
-                        👥 {eventCounts.multiple_faces}
+                        여러 명 {eventCounts.multiple_faces}
                       </Badge>
                     )}
                     {eventCounts.face_missing > 0 && (
                       <Badge variant="destructive" className="text-[9px] px-1.5 py-0">
-                        👤 {eventCounts.face_missing}
+                        얼굴 없음 {eventCounts.face_missing}
                       </Badge>
                     )}
                     {eventCounts.voice_detected > 0 && (
                       <Badge variant="destructive" className="text-[9px] px-1.5 py-0">
-                        🔊 {eventCounts.voice_detected}
+                        음성 {eventCounts.voice_detected}
                       </Badge>
                     )}
                     {eventCounts.screen_share > 0 && (
                       <Badge variant="destructive" className="text-[9px] px-1.5 py-0">
-                        🖥️ {eventCounts.screen_share}
+                        화면공유 {eventCounts.screen_share}
                       </Badge>
                     )}
                   </div>

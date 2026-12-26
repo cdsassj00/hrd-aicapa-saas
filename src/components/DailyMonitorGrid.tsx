@@ -315,15 +315,15 @@ export default function DailyMonitorGrid({ examId, roomName, roomUrl, sessionPro
                       </span>
                     )}
                     {snapshotMode && isLive && (
-                      <span className="absolute top-1 right-1 text-[9px] px-1 py-0.5 rounded bg-red-500/80 text-white">
+                      <span className="absolute top-1 right-1 text-[9px] px-1 py-0.5 rounded bg-destructive/80 text-white">
                         LIVE
                       </span>
                     )}
                     <div className="px-2 py-1 flex items-center justify-between">
                       <span className="text-[10px] font-medium truncate">{tile.userName}</span>
                       <div className="flex items-center gap-1">
-                        {tile.videoTrack && <Video className="h-2.5 w-2.5 text-green-500" />}
-                        {tile.screenTrack && <Monitor className="h-2.5 w-2.5 text-green-500" />}
+                        {tile.videoTrack && <Video className="h-2.5 w-2.5 text-success" />}
+                        {tile.screenTrack && <Monitor className="h-2.5 w-2.5 text-success" />}
                         {tile.audioTrack && <Volume2 className="h-2.5 w-2.5 text-muted-foreground" />}
                         <Button
                           variant="ghost"

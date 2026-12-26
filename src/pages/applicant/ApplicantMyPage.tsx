@@ -199,44 +199,44 @@ export default function ApplicantMyPage() {
 
       {/* 일반 사용자 가이드 (슈퍼관리자에게는 미표시) */}
       {!isPlatformAdmin && (
-        <Card className="border-primary/20 bg-primary/5">
+        <Card>
           <CardHeader className="pb-2">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-5 w-5 text-primary" />
+              <BookOpen className="h-5 w-5" strokeWidth={1.7} />
               <CardTitle className="text-[15px]">시험 응시 가이드</CardTitle>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="flex gap-3 items-start">
-                <div className="h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[13px] font-bold shrink-0">1</div>
+                <div className="h-7 w-7 rounded-full border flex items-center justify-center text-[13px] font-semibold shrink-0">1</div>
                 <div>
                   <p className="text-[13px] font-semibold">시험 신청</p>
                   <p className="text-[11px] text-muted-foreground">아래 '응시 가능한 시험' 목록에서 원하는 시험을 선택하고 <strong>응시 신청</strong> 버튼을 클릭하세요.</p>
                 </div>
               </div>
               <div className="flex gap-3 items-start">
-                <div className="h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[13px] font-bold shrink-0">2</div>
+                <div className="h-7 w-7 rounded-full border flex items-center justify-center text-[13px] font-semibold shrink-0">2</div>
                 <div>
                   <p className="text-[13px] font-semibold">대기실 환경 점검</p>
                   <p className="text-[11px] text-muted-foreground">웹캠, 마이크, 화면 공유를 확인하고 신분증을 업로드한 뒤 유의사항에 동의하세요.</p>
                 </div>
               </div>
               <div className="flex gap-3 items-start">
-                <div className="h-7 w-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[13px] font-bold shrink-0">3</div>
+                <div className="h-7 w-7 rounded-full border flex items-center justify-center text-[13px] font-semibold shrink-0">3</div>
                 <div>
                   <p className="text-[13px] font-semibold">시험 응시 &amp; 제출</p>
                   <p className="text-[11px] text-muted-foreground">제한 시간 내에 모든 문제에 답안을 작성하고 <strong>최종 제출</strong>하세요. 탭 전환은 감지됩니다.</p>
                 </div>
               </div>
             </div>
-            <div className="flex gap-4 pt-2 border-t border-primary/10">
+            <div className="flex gap-4 pt-2 border-t">
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                 <span>시험 결과는 채점 완료 후 '내 응시 이력'에서 확인 가능</span>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Info className="h-3.5 w-3.5 text-primary" />
+                <Info className="h-3.5 w-3.5" />
                 <span>문의사항은 관리자에게 연락하세요</span>
               </div>
             </div>
@@ -246,9 +246,9 @@ export default function ApplicantMyPage() {
 
       {/* 슈퍼관리자 안내 */}
       {isPlatformAdmin && (
-        <Card className="border-amber-500/30 bg-amber-500/5">
+        <Card>
           <CardContent className="py-3 px-4 flex items-center gap-3">
-            <Badge className="bg-amber-500 text-white text-[10px]">SUPER ADMIN</Badge>
+            <Badge variant="outline" className="text-[10px]">SUPER ADMIN</Badge>
             <span className="text-[12px] text-muted-foreground">
               무한 시험 테스트 모드 활성화 — 동일 시험 중복 신청 및 세션 초기화가 가능합니다.
             </span>
@@ -265,7 +265,7 @@ export default function ApplicantMyPage() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {exams.filter(e => e.registration_mode !== 'invite_only').map((exam) => (
-            <Card key={exam.id} className="hover:shadow-md transition-shadow">
+            <Card key={exam.id} className="transition-colors hover:border-input">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <GradeBadge grade={exam.grade} />
@@ -273,7 +273,7 @@ export default function ApplicantMyPage() {
                     {exam.registration_mode === 'hybrid' && (
                       <Badge variant="outline" className="text-[10px]">혼합</Badge>
                     )}
-                    <Badge variant="outline" className="text-[11px] bg-success/10 text-success border-success/20">접수중</Badge>
+                    <Badge variant="outline" className="text-[11px] text-success border-success/30">접수중</Badge>
                   </div>
                 </div>
                 <CardTitle className="text-[14px] mt-2 leading-snug">{exam.title}</CardTitle>
@@ -329,7 +329,7 @@ export default function ApplicantMyPage() {
                         </Button>
                       )}
                       {isPlatformAdmin && s.status !== 'waiting' && (
-                        <Button variant="ghost" size="sm" className="text-[11px] h-7 text-amber-600 hover:text-amber-700" onClick={() => handleResetSession(s.id)}>
+                        <Button variant="ghost" size="sm" className="text-[11px] h-7 text-warning hover:text-warning" onClick={() => handleResetSession(s.id)}>
                           <RotateCcw className="h-3 w-3 mr-1" /> 초기화
                         </Button>
                       )}
@@ -356,7 +356,7 @@ export default function ApplicantMyPage() {
               <strong>{exams.find(e => e.id === selectedExamId)?.title}</strong> 시험에 응시 신청하시겠습니까?
             </p>
             {isPlatformAdmin && (
-              <p className="text-[11px] text-amber-600 flex items-center gap-1">
+              <p className="text-[11px] text-warning flex items-center gap-1">
                 <Info className="h-3.5 w-3.5" /> 플랫폼 운영자: 테스트 회차는 조직 가입 없이 여러 번 응시할 수 있습니다. 실제 회차는 '운영자로 참여' 후 신청하세요
               </p>
             )}
