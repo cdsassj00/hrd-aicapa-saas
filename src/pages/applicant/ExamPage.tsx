@@ -1012,33 +1012,6 @@ export default function ExamPage() {
   // 작업형: AI 작업 공간의 작업 폴더와, 답안 칸에서 고른(제출한) 결과물. 문항별로 둔다.
   const [agentFiles, setAgentFiles] = useState<Record<string, SandboxFile[]>>({});
 
-  // AI 작업 공간 폭 — 경계선 드래그로 조절, 브라우저에 기억한다.
-  const AGENT_MIN = 360, AGENT_MAX = 760;
-  const [agentWidth, setAgentWidth] = useState<number>(() => {
-    try {
-      const v = Number(localStorage.getItem('exam.agentWidth'));
-      return v >= AGENT_MIN && v <= AGENT_MAX ? v : 460;
-    } catch { return 460; }
-  });
-  const startAgentResize = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    const startX = e.clientX;
-    const startW = agentWidth;
-    let last = startW;
-    const onMove = (ev: MouseEvent) => {
-      last = Math.min(AGENT_MAX, Math.max(AGENT_MIN, startW + (startX - ev.clientX)));
-      setAgentWidth(last);
-    };
-    const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      document.body.style.cursor = '';
-      try { localStorage.setItem('exam.agentWidth', String(last)); } catch { /* 저장 못 해도 동작 */ }
-    };
-    document.body.style.cursor = 'col-resize';
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-  }, [agentWidth]);
   const [agentSubmitted, setAgentSubmitted] = useState<Record<string, string[]>>({});
 
   // answeredSet: questions/answers/slotValues 가 바뀔 때만 재계산
@@ -1298,7 +1271,8 @@ export default function ExamPage() {
 
   return (
 
-    <div className="flex flex-col h-[calc(100vh-7.5rem)] -m-6">
+    <div className="fixed inset-0 flex flex-col bg-background">
+      {/* 화면 전체를 쓴다. 예전 높이(100vh-7.5rem)는 응시 화면에 없는 상단 메뉴 몫을 빼서 아래에 빈 띠가 남았다. */}
       {/* 2단계 시험 1단계 전체화면 강제 오버레이 */}
       {isPhasedExam && inPhase1 && phase1FsBlocked && (
         <div className="fixed inset-0 z-[9999] bg-background/98 backdrop-blur-md flex items-center justify-center p-8">
@@ -1587,6 +1561,8 @@ export default function ExamPage() {
           </div>
         </aside>
 
+        {/* 문항 + AI 작업 공간 */}
+        <div className="relative flex min-w-0 flex-1 overflow-hidden">
         {/* 가운데 — 문항 */}
         <div className="flex-1 min-w-0 overflow-auto p-6">
           <div className="max-w-[800px] mx-auto space-y-4">
@@ -1819,27 +1795,18 @@ export default function ExamPage() {
           </div>
         </div>
 
-        {/* 오른쪽 — AI 작업 공간(샌드박스 문항만). 경계선을 끌어 폭을 바꾼다(기억함).
-            감독 카메라는 왼쪽 문항 목록 아래에 작게 고정 — 채팅 칸 폭과 묶이지 않는다. */}
-        {hasAgent && sessionId && question?.id && (
-          <>
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="AI 작업 공간 폭 조절"
-              onMouseDown={startAgentResize}
-              className="w-1.5 shrink-0 cursor-col-resize bg-border/60 transition-colors hover:bg-primary/40 active:bg-primary/60"
-            />
-            <div className="flex min-h-0 shrink-0 flex-col bg-muted/20" style={{ width: agentWidth }}>
-              <ExamAgentPanel
-                sessionId={sessionId}
-                questionId={question.id}
-                questionLabel={`${currentQ + 1}번 문항`}
-                onFilesChange={(f) => setAgentFiles((prev) => ({ ...prev, [question.id]: f }))}
-              />
-            </div>
-          </>
+        {/* AI 작업 공간(샌드박스 문항만) — 나란히·띄우기·크게·내리기(AgentWorkspaceFrame).
+            이 상자 안에서만 움직이므로 상단 시계, 왼쪽 문항 목록·감독 카메라, 하단 제출은 가리지 않는다. */}
+        {sessionId && question?.id && questions.some((q) => q.tool_req === 'code_sandbox') && (
+          <ExamAgentPanel
+            active={hasAgent}
+            sessionId={sessionId}
+            questionId={question.id}
+            questionLabel={`${currentQ + 1}번 문항`}
+            onFilesChange={(f, qid) => setAgentFiles((prev) => ({ ...prev, [qid]: f }))}
+          />
         )}
+        </div>
 
       </div>
 

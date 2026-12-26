@@ -11,6 +11,6 @@ describe('문항 안내 배너', () => {
   it('AI 작업 공간 문항은 외부 AI 대신 작업 공간을 안내한다', () => {
     render(<ExamPolicyBanner questionType="work_based" inWorkspace />);
     expect(screen.queryByText('ChatGPT')).toBeNull();
-    expect(screen.getByText(/오른쪽 AI 작업 공간의 AI를 사용하세요/)).toBeInTheDocument();
+    expect(screen.getByText(/AI 작업 공간의 AI를 사용하세요/)).toBeInTheDocument();
   });
 });
