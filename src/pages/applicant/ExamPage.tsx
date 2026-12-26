@@ -1,3 +1,4 @@
+import { clearDrafts, dropDraft, draftRow, newerDrafts, putDraft, readDrafts, slotDraft, textDraft, type AnswerDraft } from '@/lib/answerDrafts';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -179,6 +180,8 @@ export default function ExamPage() {
   // Fetch session, exam, and questions from DB
   useEffect(() => {
     if (!sessionId) return;
+    // 재전송이 먼저 끝나 지워지기 전에 읽어 둔다
+    const drafts = sessionId ? readDrafts(sessionId) : [];
     const fetchData = async (attempt = 1) => {
       try {
         const { data: sess, error: sessErr } = await supabase
@@ -317,7 +320,7 @@ export default function ExamPage() {
                 return r;
               }, 'questions'),
               withRetry(async () => {
-                const r = await supabase.from('answers').select('question_id, content, slot_values, file_url').eq('session_id', sessionId);
+                const r = await supabase.from('answers').select('question_id, content, slot_values, file_url, submitted_at').eq('session_id', sessionId);
                 if (r.error) throw r.error;
                 return r;
               }, 'answers'),
@@ -410,6 +413,11 @@ export default function ExamPage() {
                 Object.entries(a.slot_values).forEach(([k, v]) => { m[k] = v == null ? '' : String(v); });
                 sv[a.question_id] = m;
               }
+            });
+            // 서버로 가기 전에 창이 닫혀 이 브라우저에만 남은 답을 되살린다
+            newerDrafts(drafts, existingAnswers).forEach(d => {
+              if (d.kind === 'slot') sv[d.question_id] = d.slot_values ?? {};
+              else ans[d.question_id] = d.content;
             });
             setAnswers(ans);
             setSlotValues(sv);
@@ -721,45 +729,38 @@ export default function ExamPage() {
 
 
 
-  const saveAnswer = useCallback(async (questionId: string, content: string) => {
-    if (!sessionId) return;
-    const payload = {
-      session_id: sessionId,
-      question_id: questionId,
-      content,
-      submitted_at: new Date().toISOString(),
-    };
+  // 답안 저장(글·칸 공통). 두 번 실패하면 임시 보관함에 남겨 두고 30초마다 다시 보낸다.
+  const saveDraft = useCallback(async (draft: AnswerDraft) => {
+    const { kind } = draft;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const { error } = await supabase
           .from('answers')
-          .upsert(inheritOrg<'answers'>(payload), { onConflict: 'session_id,question_id' });
-        if (!error) {
-          trackAction('answer_save', { questionId, length: content.length }, sessionId);
-          return;
-        }
-        throw error;
+          .upsert(inheritOrg<'answers'>(draftRow(draft)), { onConflict: 'session_id,question_id' });
+        if (error) throw error;
+        dropDraft(draft);
+        trackAction('answer_save', kind === 'slot'
+          ? { questionId: draft.question_id, slots: Object.keys(draft.slot_values ?? {}).length }
+          : { questionId: draft.question_id, length: draft.content.length }, draft.session_id);
+        return;
       } catch {
-        if (attempt < 2) {
-          await new Promise(r => setTimeout(r, 2000));
-          continue;
-        }
-        try {
-          const key = `pendingAnswers_${sessionId}`;
-          const list = JSON.parse(localStorage.getItem(key) || '[]');
-          const idx = list.findIndex((it: any) => it.kind === 'text' && it.question_id === questionId);
-          const item = { kind: 'text', ...payload };
-          if (idx >= 0) list[idx] = item; else list.push(item);
-          localStorage.setItem(key, JSON.stringify(list.slice(-200)));
-          toast({
-            title: '답안 임시 저장됨',
-            description: '서버 연결 불안정으로 답안을 임시 보관 중입니다. 자동으로 재전송됩니다.',
-            variant: 'destructive',
-          });
-        } catch { /* localStorage 가득 차도 무시 */ }
+        if (attempt < 2) await new Promise(r => setTimeout(r, 2000));
       }
     }
-  }, [sessionId, toast]);
+    // 저장하는 사이 더 쓴 글이 있으면 그것이 이미 보관돼 있다 — 옛 내용으로 덮지 않는다
+    const kept = readDrafts(draft.session_id).some(d => d.kind === kind && d.question_id === draft.question_id) || putDraft(draft);
+    if (kept) {
+      toast({
+        title: '답안 임시 저장됨',
+        description: '서버 연결 불안정으로 답안을 임시 보관 중입니다. 자동으로 재전송됩니다.',
+        variant: 'destructive',
+      });
+    }
+  }, [toast]);
+
+  const saveAnswer = useCallback(async (questionId: string, content: string) => {
+    if (sessionId) await saveDraft(textDraft(sessionId, questionId, content));
+  }, [sessionId, saveDraft]);
 
   const saveTimeoutRef = useRef<Record<string, NodeJS.Timeout>>({});
   const clearAllSaveTimeouts = () => {
@@ -768,6 +769,7 @@ export default function ExamPage() {
   };
   const handleAnswerChange = (questionId: string, content: string) => {
     setAnswers(prev => ({ ...prev, [questionId]: content }));
+    if (sessionId) putDraft(textDraft(sessionId, questionId, content));
     const map = saveTimeoutRef.current;
     if (map[questionId]) clearTimeout(map[questionId]);
     map[questionId] = setTimeout(() => {
@@ -778,78 +780,30 @@ export default function ExamPage() {
 
   // 슬롯 값 저장 (세트형/슬롯형 문항 전용)
   const saveSlotValues = useCallback(async (questionId: string, sv: Record<string, string>) => {
-    if (!sessionId) return;
-    const payload = {
-      session_id: sessionId,
-      question_id: questionId,
-      content: '',
-      slot_values: sv as any,
-      submitted_at: new Date().toISOString(),
-    };
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const { error } = await supabase
-          .from('answers')
-          .upsert(inheritOrg<'answers'>(payload), { onConflict: 'session_id,question_id' });
-        if (!error) {
-          trackAction('answer_save', { questionId, slots: Object.keys(sv).length }, sessionId);
-          return;
-        }
-        throw error;
-      } catch {
-        if (attempt < 2) {
-          await new Promise(r => setTimeout(r, 2000));
-          continue;
-        }
-        try {
-          const key = `pendingAnswers_${sessionId}`;
-          const list = JSON.parse(localStorage.getItem(key) || '[]');
-          const idx = list.findIndex((it: any) => it.kind === 'slot' && it.question_id === questionId);
-          const item = { kind: 'slot', ...payload };
-          if (idx >= 0) list[idx] = item; else list.push(item);
-          localStorage.setItem(key, JSON.stringify(list.slice(-200)));
-          toast({
-            title: '답안 임시 저장됨',
-            description: '서버 연결 불안정으로 답안을 임시 보관 중입니다. 자동으로 재전송됩니다.',
-            variant: 'destructive',
-          });
-        } catch { /* silent */ }
-      }
-    }
-  }, [sessionId, toast]);
+    if (sessionId) await saveDraft(slotDraft(sessionId, questionId, sv));
+  }, [sessionId, saveDraft]);
 
-  // localStorage 백업 답안 flush
+  // 임시 보관함에 남은 답안 보내기
   const flushPendingAnswers = useCallback(async () => {
     if (!sessionId) return;
-    const key = `pendingAnswers_${sessionId}`;
-    let list: any[] = [];
-    try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch { return; }
-    if (!Array.isArray(list) || list.length === 0) return;
-    const remaining: any[] = [];
-    for (const item of list) {
+    for (const draft of readDrafts(sessionId)) {
       try {
-        const { kind, ...payload } = item;
         const { error } = await supabase
           .from('answers')
-          .upsert(inheritOrg<'answers'>(payload), { onConflict: 'session_id,question_id' });
-        if (error) remaining.push(item);
-      } catch {
-        remaining.push(item);
-      }
-    }
-    if (remaining.length === 0) {
-      localStorage.removeItem(key);
-    } else {
-      localStorage.setItem(key, JSON.stringify(remaining));
+          .upsert(inheritOrg<'answers'>(draftRow(draft)), { onConflict: 'session_id,question_id' });
+        if (!error) dropDraft(draft);
+      } catch { /* 남겨 두고 다음 차례에 다시 보낸다 */ }
     }
   }, [sessionId]);
 
-  // 마운트 시 1회 + 30초마다 자동 재전송
+  // 마운트 시 1회 + 30초마다 + 창을 떠날 때 자동 재전송
   useEffect(() => {
     if (!sessionId) return;
     flushPendingAnswers();
     const interval = setInterval(flushPendingAnswers, 30000);
-    return () => clearInterval(interval);
+    const onLeave = () => { if (document.hidden) flushPendingAnswers(); };
+    document.addEventListener('visibilitychange', onLeave);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onLeave); };
   }, [sessionId, flushPendingAnswers]);
 
   const slotSaveTimeoutRef = useRef<Record<string, NodeJS.Timeout>>({});
@@ -857,6 +811,7 @@ export default function ExamPage() {
     setSlotValues(prev => {
       const next = { ...prev, [questionId]: { ...(prev[questionId] || {}), [slotId]: value } };
       const merged = next[questionId];
+      if (sessionId) putDraft(slotDraft(sessionId, questionId, merged));
       clearTimeout(slotSaveTimeoutRef.current[questionId]);
       // 파일 슬롯은 storage 업로드 직후 즉시 저장, 그 외는 debounce 2s
       const isFile = value.startsWith('slots/'); // SlotAnswerPanel 이 업로드 후 storage path 반환
@@ -933,6 +888,7 @@ export default function ExamPage() {
     // [7] Track submit + flush all queued actions immediately
     trackAction('submit', { reason, answeredCount: pending.length }, sessionId);
     await flushActions();
+    clearDrafts(sessionId);
 
     // [10] Clear state before navigate to prevent residual question display
     setQuestions([]);
