@@ -110,7 +110,8 @@ const LINKS = [
   ['dq1', 'dcL'], ['dq2', 'dcE'], ['dq3', 'dcB'], ['dq4', 'dcA'], ['dq4', 'dcC'], ['dq4', 'dcD'], ['dq4', 'dcE'], ['dq4', 'dcF'], ['dq5', 'dcE'],
 ].map(([question_id, competency_id]) => ({ question_id, competency_id, weight: 1 }));
 
-const NAMES = ['김서연', '이도윤', '박지후', '최하은', '정민준', '강서준', '조예린', '윤지아', '장하준', '임수아', '한도현', '오지민', '서유나', '신우진', '권나윤', '황시우', '안채원', '송태윤'];
+// 실제 사람처럼 보이지 않게 가명 대신 기호를 쓴다(소개 자료·화면 촬영에도 쓰인다)
+const NAMES = Array.from('ABCDEFGHIJKLMNOPQR', (c) => `지원자 ${c}`);
 const DEPTS = ['경영학과', '컴퓨터공학과', '간호학과', '사회복지학과', '디자인학과', '교육학과'];
 
 function seedTables(mode: 'applicant' | 'admin'): Tables {
@@ -186,7 +187,7 @@ function seedTables(mode: 'applicant' | 'admin'): Tables {
     if (!inProgress) t.exam_agent_artifacts.push({ id: `dar${i}`, org_id: ORG_ID, agent_id: `dag${i}`, sandbox_path: '/home/user/work/category_stats.csv', submitted: true });
   });
   // 초대 명단 — 응시한 18명 + 아직 접속하지 않은 2명 (감독 화면 '초대 인원 · 접속 현황', 수강생 관리)
-  [...NAMES, '문하린', '배준서'].forEach((name, i) => t.exam_invitations.push({
+  [...NAMES, '지원자 S', '지원자 T'].forEach((name, i) => t.exam_invitations.push({
     id: `dinv${i}`, exam_id: EXAM_ID, org_id: ORG_ID, email: `du${i}@demo.ai-hrd.com`, name,
     session_id: i < NAMES.length ? `ds${i}` : null, code_hash: `demo-${i}`,
     sent_at: iso(-60 * 24 * 2), accepted_at: i < NAMES.length ? iso(-60 * 24) : null, created_at: iso(-60 * 24 * 2),
