@@ -1,7 +1,7 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { UserRole } from '@/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { LogOut, Moon, Sun } from 'lucide-react';
+import { LogOut, Moon, Sun, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -41,45 +41,50 @@ export function TopBar() {
   };
 
   return (
-    <header className="h-16 border-b border-border/60 bg-background/80 backdrop-blur-xl flex items-center justify-between px-6 shrink-0 sticky top-0 z-30">
-      <div className="flex items-center gap-2.5">
-        <SidebarTrigger className="h-9 w-9 rounded-full -ml-1" />
-        <BrandMark size={26} />
-        <h1 className="text-[15px] font-semibold tracking-[-0.02em]">{settings.title}</h1>
-      </div>
-      <div className="flex items-center gap-3">
-        {orgs.length > 1 && (
-          <Select value={activeOrgId ?? undefined} onValueChange={handleOrgChange}>
-            <SelectTrigger className="h-9 w-[184px] text-[12.5px] rounded-full border-border/70">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {orgs.map(o => (
-                <SelectItem key={o.orgId} value={o.orgId}>{o.orgName}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+    <header className="sticky top-0 z-30 flex h-[70px] shrink-0 items-center justify-between gap-4 border-b bg-background px-5 md:px-[30px]">
+      <div className="flex min-w-0 items-center gap-3">
+        {/* 넓은 화면에서는 왼쪽 메뉴 아래의 '메뉴 접기'를 쓴다 */}
+        <SidebarTrigger className="-ml-1 h-9 w-9 md:hidden" />
+        <BrandMark size={24} className="shrink-0" />
+        <span className="shrink-0 text-[20px] font-bold tracking-[-0.045em]">{settings.title}</span>
+        {activeOrg && (
+          <>
+            <span className="ml-1.5 h-6 w-px shrink-0 bg-border" aria-hidden />
+            {orgs.length > 1 ? (
+              <Select value={activeOrgId ?? undefined} onValueChange={handleOrgChange}>
+                <SelectTrigger aria-label="조직 바꾸기" className="ml-1 h-9 w-[200px] border-transparent text-[15px] font-semibold hover:border-input">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {orgs.map(o => (
+                    <SelectItem key={o.orgId} value={o.orgId}>{o.orgName}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <span className="ml-1 truncate text-[15px] font-semibold">{activeOrg.orgName}</span>
+            )}
+            {role && <span className="hidden shrink-0 text-[13px] text-muted-foreground sm:inline">{roleLabels[role]}</span>}
+          </>
         )}
-        <div className="hidden sm:flex flex-col items-end leading-tight mr-1">
-          <span className="text-[12.5px] font-medium tracking-[-0.01em]">{user?.name || '사용자'}</span>
-          <span className="text-[11px] text-muted-foreground">
-            {activeOrg ? activeOrg.orgName : ''}
-            {activeOrg && role ? ' · ' : ''}
-            {role ? roleLabels[role] : ''}
-          </span>
-        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <span className="mr-1 hidden items-center gap-2 text-[14px] sm:flex">
+          <User className="h-[18px] w-[18px] text-muted-foreground" strokeWidth={1.7} />
+          {user?.name || '사용자'}
+        </span>
         <Button
           variant="ghost"
           size="icon"
-          className="h-9 w-9 rounded-full"
+          className="h-9 w-9 text-muted-foreground"
           onClick={toggle}
           aria-label={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
           title={theme === 'dark' ? '라이트 모드' : '다크 모드'}
         >
-          {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+          {theme === 'dark' ? <Sun strokeWidth={1.7} /> : <Moon strokeWidth={1.7} />}
         </Button>
-        <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={handleSignOut} aria-label="로그아웃">
-          <LogOut className="h-[18px] w-[18px]" />
+        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" onClick={handleSignOut} aria-label="로그아웃" title="로그아웃">
+          <LogOut strokeWidth={1.7} />
         </Button>
       </div>
     </header>

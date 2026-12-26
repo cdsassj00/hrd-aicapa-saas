@@ -44,7 +44,10 @@ export default function DemoApp() {
     } as unknown as AuthContextType;
   }, []);
 
-  const start = mode === 'admin' ? '/admin' : `/applicant/exam/${APPLICANT_SESSION}`;
+  // /demo/admin/grading 처럼 안쪽 화면을 바로 열 수 있다(소개 자료·화면 촬영에서 같은 상태를 다시 여는 주소).
+  const inner = window.location.pathname.replace(/^\/demo/, '');
+  const home = mode === 'admin' ? '/admin' : `/applicant/exam/${APPLICANT_SESSION}`;
+  const start = inner.length > 1 ? inner + window.location.search : home;
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -61,7 +64,7 @@ export default function DemoApp() {
                 <MemoryRouter initialEntries={[start]}>
                   <Routes>
                     {productRoutes}
-                    <Route path="*" element={<Navigate to={start} replace />} />
+                    <Route path="*" element={<Navigate to={home} replace />} />
                   </Routes>
                 </MemoryRouter>
               </div>

@@ -3,32 +3,31 @@
 @tailwind utilities;
 
 /* ============================================================
-   ssjsite 디자인 언어 — 애플 다크 / 애플 라이트
-   랜딩(public/landing.html)과 같은 팔레트·타이포를 앱에 적용한다.
-   :root  = 애플 라이트 (흰 종이 + 같은 액센트) — 기본
-   .dark  = 순수 블랙 + iOS 시스템 그레이 계단 (사용자가 고른 경우)
+   AI-HRD 디자인 토큰 — 승인 시안(AI-HRD-Design.html) 기준
+   흰·회색 바탕, 얇은 선, Pretendard. 파랑(--primary)은 선택 상태와 핵심 행동에만.
+   경고·오류·완료(--warning/--destructive/--success)는 뜻이 있을 때만 쓴다.
+   랜딩(public/landing.html)도 같은 값을 쓴다.
+   :root = 라이트(기본) / .dark = 사용자가 직접 고른 경우
    ============================================================ */
 @layer base {
   :root {
-    /* --- 애플 라이트 --- */
-    --background: 0 0% 100%;          /* #ffffff */
-    --foreground: 240 3% 12%;         /* #1d1d1f */
-    --card: 0 0% 100%;
-    --card-foreground: 240 3% 12%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 3% 12%;
+    /* --- 라이트: 흰·회색 바탕 + 얇은 선 + 파랑(선택·핵심 행동만) --- */
+    --background: 0 0% 100%;  /* #ffffff */
+    --foreground: 220 25% 12%;  /* #171c26 */
+    --card: 0 0% 100%;  /* #ffffff */
+    --card-foreground: 220 25% 12%;  /* #171c26 */
+    --popover: 0 0% 100%;  /* #ffffff */
+    --popover-foreground: 220 25% 12%;  /* #171c26 */
+    /* 파랑은 선택 상태와 핵심 행동에만 쓴다. 장식에는 쓰지 않는다. */
+    --primary: 222 77% 51.4%;  /* #235be3 */
+    --primary-foreground: 0 0% 100%;  /* #ffffff */
 
-    /* primary 는 액센트(iOS 블루). 라이트에서는 한 단계 어두운 값으로
-       흰 배경 대비를 확보한다 — 애플도 라이트에서 #0071e3 을 쓴다. */
-    --primary: 210 100% 45%;          /* #0071e3 */
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 240 11% 96%;         /* #f5f5f7 */
-    --secondary-foreground: 240 3% 12%;
-    --muted: 240 11% 96%;
-    --muted-foreground: 240 2% 44%;   /* #6e6e73 */
-    --accent: 240 14% 93%;            /* #ebebf0 — 호버 */
-    --accent-foreground: 240 3% 12%;
+    --secondary: 216 26% 96.3%;  /* #f3f5f8 */
+    --secondary-foreground: 220 25% 12%;  /* #171c26 */
+    --muted: 225 29% 97.3%;  /* #f6f7fa */
+    --muted-foreground: 217 12% 42.4%;  /* #5f6979 */
+    --accent: 218 31% 94.9%;  /* #eef1f6 */
+    --accent-foreground: 220 25% 12%;  /* #171c26 */
 
     --destructive: 354 100% 42%;      /* #d70015 */
     --destructive-foreground: 0 0% 100%;
@@ -37,43 +36,47 @@
     --warning: 27 100% 35%;           /* #b25000 */
     --warning-foreground: 0 0% 100%;
 
-    --border: 240 6% 83%;             /* #d2d2d7 */
-    --input: 240 6% 83%;
-    --ring: 210 100% 45%;
-    --radius: 0.875rem;               /* 14px — 랜딩의 panel 16px 과 같은 계열 */
+    --border: 220 18% 90.4%;  /* #e2e5eb */
+    --input: 219 19% 85.5%;  /* #d3d8e1 */
+    --ring: 222 77% 51.4%;  /* #235be3 */
+    --radius: 0.5rem;   /* 8px — 버튼·칸·상자가 같은 계열 */
 
-    --sidebar-background: 240 11% 96%;
-    --sidebar-foreground: 240 3% 12%;
-    --sidebar-primary: 210 100% 45%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 14% 93%;
-    --sidebar-accent-foreground: 240 3% 12%;
-    --sidebar-border: 240 6% 83%;
-    --sidebar-ring: 210 100% 45%;
+    --sidebar-background: 210 25% 98.4%;  /* #fafbfc */
+    --sidebar-foreground: 217 13% 38.4%;  /* #555f6f */
+    --sidebar-primary: 222 77% 51.4%;  /* #235be3 */
+    --sidebar-primary-foreground: 0 0% 100%;  /* #ffffff */
+    --sidebar-accent: 223 100% 95.9%;  /* #eaf0ff */
+    --sidebar-accent-foreground: 222 74% 48.6%;  /* #2056d8 */
+    --sidebar-border: 220 18% 90.4%;  /* #e2e5eb */
+    --sidebar-ring: 222 77% 51.4%;  /* #235be3 */
 
     /* 등급 — 원본의 green/blue/black. 채도를 낮춰 톤에 맞춘다.
        (0005 에서 org_grade_scales 로 옮기면 이 토큰은 기본값이 된다) */
     --grade-green: 135 59% 34%;
     --grade-green-bg: 135 40% 94%;
-    --grade-blue: 210 100% 45%;
-    --grade-blue-bg: 210 100% 96%;
-    --grade-black: 240 3% 12%;
-    --grade-black-bg: 240 11% 96%;
+    --grade-blue: 222 77% 51.4%;  /* #235be3 */
+    --grade-blue-bg: 220 100% 96.5%;  /* #edf3ff */
+    --grade-black: 220 25% 12%;  /* #171c26 */
+    --grade-black-bg: 216 26% 96.3%;  /* #f3f5f8 */
 
-    --info: 210 100% 45%;
-    --info-foreground: 0 0% 100%;
-    --info-bg: 210 100% 96%;
+    --info: 222 77% 51.4%;  /* #235be3 */
+    --info-foreground: 0 0% 100%;  /* #ffffff */
+    --info-bg: 220 100% 96.5%;  /* #edf3ff */
 
     --status-open: 135 59% 34%;
     --status-open-bg: 135 40% 94%;
     --status-draft: 27 100% 35%;
     --status-draft-bg: 36 90% 94%;
-    --status-closed: 240 2% 54%;
-    --status-closed-bg: 240 11% 96%;
+    --status-closed: 217 10% 46.5%;  /* #6b7482 */
+    --status-closed-bg: 216 26% 96.3%;  /* #f3f5f8 */
 
-    --action: 210 100% 45%;
+    /* 차트 — 강조하지 않는 막대 */
+    --chart-idle: 218 25% 87%;       /* #d6dce6 */
+    --chart-mute: 217 18% 70%;       /* #a6b1c2 */
+
+    --action: 222 77% 51.4%;  /* #235be3 */
     --action-foreground: 0 0% 100%;
-    --action-muted: 210 100% 96%;
+    --action-muted: 220 100% 96.5%;  /* #edf3ff */
   }
 
   .dark {
@@ -85,7 +88,7 @@
     --popover: 240 3% 11%;
     --popover-foreground: 240 11% 96%;
 
-    --primary: 210 100% 52%;          /* #0a84ff */
+    --primary: 223 89% 63.1%;  /* #4d7cf5 */
     --primary-foreground: 0 0% 100%;
 
     --secondary: 240 2% 18%;          /* #2c2c2e */
@@ -104,27 +107,27 @@
 
     --border: 240 2% 22%;             /* #38383a */
     --input: 240 2% 22%;
-    --ring: 211 100% 63%;             /* #409cff */
+    --ring: 225 100% 73.9%;  /* #7a9bff */
 
     --sidebar-background: 240 5% 4%;  /* #0a0a0b — 본문 검정보다 살짝 뜬 층 */
     --sidebar-foreground: 240 6% 83%;
-    --sidebar-primary: 210 100% 52%;
+    --sidebar-primary: 223 89% 63.1%;  /* #4d7cf5 */
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 2% 18%;
-    --sidebar-accent-foreground: 240 11% 96%;
+    --sidebar-accent: 224 45% 20.8%;  /* #1d2a4d */
+    --sidebar-accent-foreground: 224 100% 83.1%;  /* #a9c0ff */
     --sidebar-border: 240 2% 22%;
     --sidebar-ring: 211 100% 63%;
 
     --grade-green: 135 64% 50%;
     --grade-green-bg: 135 40% 14%;
-    --grade-blue: 211 100% 63%;
-    --grade-blue-bg: 211 60% 16%;
+    --grade-blue: 225 100% 77.1%;  /* #8aa8ff */
+    --grade-blue-bg: 224 45% 20.8%;  /* #1d2a4d */
     --grade-black: 240 11% 96%;
     --grade-black-bg: 240 2% 18%;
 
-    --info: 211 100% 63%;
+    --info: 225 100% 77.1%;  /* #8aa8ff */
     --info-foreground: 0 0% 0%;
-    --info-bg: 211 60% 16%;
+    --info-bg: 224 45% 20.8%;  /* #1d2a4d */
 
     --status-open: 135 64% 50%;
     --status-open-bg: 135 40% 14%;
@@ -133,9 +136,12 @@
     --status-closed: 240 2% 61%;
     --status-closed-bg: 240 2% 18%;
 
-    --action: 210 100% 52%;
+    --chart-idle: 220 8% 30%;
+    --chart-mute: 218 12% 52%;
+
+    --action: 223 89% 63.1%;  /* #4d7cf5 */
     --action-foreground: 0 0% 100%;
-    --action-muted: 211 60% 16%;
+    --action-muted: 224 45% 20.8%;  /* #1d2a4d */
   }
 }
 
@@ -156,17 +162,18 @@
     /* 한글 단어 단위 줄바꿈 — 이거 하나로 레이아웃 완성도가 갈린다 */
     word-break: keep-all;
     overflow-wrap: break-word;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
     font-feature-settings: 'ss05';
     -webkit-font-smoothing: antialiased;
   }
-  /* 제목은 자간을 더 조이고 두께를 명시 — 애플 헤드라인의 핵심 */
+  /* 제목은 자간을 더 조이고 두께를 명시 */
   h1, h2, h3, h4 {
-    letter-spacing: -0.028em;
-    font-variation-settings: 'wght' 600;
+    letter-spacing: -0.04em;
+    font-variation-settings: 'wght' 650;
     text-wrap: balance;
   }
-  h1 { font-size: 22px; font-variation-settings: 'wght' 650; }
+  h1 { font-size: 24px; font-variation-settings: 'wght' 680; }
   h2 { font-size: 17px; }
   h3 { font-size: 15px; }
   /* 숫자 정렬 흔들림 방지 — 점수·통계·타임스탬프 */
