@@ -16,6 +16,8 @@ import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { toDbQuestion } from '@/lib/questionShape';
+import { syncCompetenciesForRows } from '@/lib/questionClassification';
+import { competencySchema, sectorSchema, trapTypesSchema, judgmentPointsSchema, cardSchema } from '@/lib/questionSetUpload';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { GradeBadge } from '@/components/GradeBadge';
@@ -24,6 +26,8 @@ import { QuestionEditDialog } from './QuestionEditDialog';
 import ApplicantPreviewDialog from './ApplicantPreviewDialog';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { useAuth } from '@/contexts/AuthContext';
+import { editorQuestionFromRow } from '@/lib/questionClassification';
 
 const mdProseClass = 'prose prose-sm max-w-none prose-p:my-1 prose-headings:my-1 prose-ul:my-1 prose-ol:my-1 prose-li:my-0 prose-pre:my-1 prose-code:text-[12px] prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none';
 
@@ -55,6 +59,7 @@ const slotTypeColors: Record<string, string> = {
 };
 
 export function SetManageSection({ refreshKey }: { refreshKey: number }) {
+  const { activeOrgId } = useAuth();
   const [sets, setSets] = useState<any[]>([]);
   const [questionsBySet, setQuestionsBySet] = useState<Record<string, any[]>>({});
   const [loading, setLoading] = useState(true);
@@ -83,6 +88,19 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
 
   const toggleSet = (id: string) => setExpandedSets(p => ({ ...p, [id]: !p[id] }));
   const toggleQuestion = (id: string) => setExpandedQuestions(p => ({ ...p, [id]: !p[id] }));
+
+  // 원행에는 편집 화면이 쓰는 값(배점·역량 등)이 없어 변환해서 연다.
+  const openEditor = async (q: any) => {
+    const { data, error } = await supabase
+      .from('question_competencies')
+      .select('weight, competencies(code)')
+      .eq('question_id', q.id);
+    if (error) {
+      toast({ title: '역량 정보를 불러오지 못했습니다', description: error.message, variant: 'destructive' });
+      return;
+    }
+    setEditQ(editorQuestionFromRow({ ...q, question_competencies: data ?? [] }));
+  };
 
   const fetchAll = async () => {
     setLoading(true);
@@ -605,6 +623,15 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
         if (q.tags != null && !Array.isArray(q.tags)) {
           errs.push(`[${p}.tags] 배열이어야 합니다.`);
         }
+        // 분류 필드: 업로드 대화상자와 같은 규칙(zod)으로 검사해 조용히 버려지는 값이 없게 한다.
+        for (const [key, schema] of [
+          ['competency', competencySchema], ['sector', sectorSchema], ['trap_types', trapTypesSchema],
+          ['judgment_points', judgmentPointsSchema], ['card', cardSchema],
+        ] as const) {
+          if (q[key] == null) continue;
+          const r = (schema as any).safeParse(q[key]);
+          if (!r.success) errs.push(`[${p}.${key}] ${r.error.issues[0]?.message ?? '올바르지 않은 값입니다.'} (현재: ${JSON.stringify(q[key])})`);
+        }
 
         // 객관식 검증
         if (q.type === 'multiple_choice') {
@@ -732,7 +759,21 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
         if (linkErr) throw linkErr;
       }
 
+      // 역량 연결: 문항은 이미 저장됐으므로 실패해도 중단하지 않고 한 번만 알린다.
+      const syncWarning = await syncCompetenciesForRows(
+        supabase,
+        (inserted || []).map((r: { id: string }) => r.id),
+        parsed.questions.map((q: any) => q?.competency),
+      );
+
       toast({ title: 'JSON 덮어쓰기 완료', description: `문제 ${rows.length}개 재생성됨` });
+      if (syncWarning) {
+        toast({
+          title: '역량 연결 일부 실패',
+          description: syncWarning,
+          variant: 'destructive',
+        });
+      }
       setJsonOverwriteOpen(false);
       setEditingSet(null);
       fetchAll();
@@ -947,7 +988,7 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
                                   variant="outline"
                                   size="sm"
                                   className="h-7 text-[11px] gap-1"
-                                  onClick={() => setEditQ({ ...q })}
+                                  onClick={() => openEditor(q)}
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                   문제 편집
@@ -1097,7 +1138,7 @@ export function SetManageSection({ refreshKey }: { refreshKey: number }) {
                           variant="outline"
                           size="sm"
                           className="h-7 text-[11px] gap-1 ml-auto"
-                          onClick={() => setEditQ({ ...q })}
+                          onClick={() => openEditor(q)}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                           편집
@@ -1446,6 +1487,7 @@ attachments   : 위 attachments 와 동일 구조
           editQ={editQ}
           setEditQ={(fn) => setEditQ((p: any) => fn(p))}
           onSaved={() => { setEditQ(null); fetchAll(); }}
+          orgId={activeOrgId}
         />
       )}
 

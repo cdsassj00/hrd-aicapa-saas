@@ -7,11 +7,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { GradeBadge } from '@/components/GradeBadge';
+import CompositionSummaryPanel from '@/components/exam/CompositionSummaryPanel';
 import { QuestionType, QuestionDifficulty } from '@/types';
 import { Search, GripVertical, X, ArrowUp, ArrowDown, ArrowUpDown, ChevronsLeft, ChevronLeft, ChevronRight, ChevronsRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
-import { QUESTION_SELECT, toLegacyQuestion, toLegacySet } from '@/lib/questionShape';
+import { QUESTION_SELECT_CLASSIFIED, toLegacyQuestion, toLegacySet } from '@/lib/questionShape';
+import { toCompositionItem, summarizeComposition } from '@/lib/questionComposition';
+import { AXIS_LABELS, AXIS_ORDER, SECTOR_LABELS, primaryCompetencyCode } from '@/lib/questionTaxonomy';
+import type { Sector } from '@/lib/questionTaxonomy';
+import { pickerVisible, planExamQuestionSave } from '@/lib/examQuestionSave';
+import { useAuth } from '@/contexts/AuthContext';
 import { inheritOrg } from '@/lib/inheritedOrg';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
@@ -76,8 +82,10 @@ function SortableItem({ id, idx, question, onRemove }: { id: string; idx: number
   );
 }
 
-type SortKey = 'selected' | 'type' | 'grade' | 'category' | 'difficulty' | 'max_score' | 'created_at';
+type SortKey = 'selected' | 'type' | 'axis' | 'sector' | 'difficulty' | 'max_score' | 'created_at';
 type SortDir = 'asc' | 'desc';
+
+const SECTOR_ORDER: Sector[] = ['common', 'public', 'private'];
 
 function SortBtn({
   label,
@@ -104,12 +112,15 @@ function SortBtn({
 }
 
 export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: QuestionPickerDialogProps) {
-  const [allQuestions, setAllQuestions] = useState<any[]>([]);
+  const { isPlatformAdmin } = useAuth();
+  const [rawQuestions, setRawQuestions] = useState<any[]>([]);
+  const [initialIds, setInitialIds] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
   const [allSets, setAllSets] = useState<any[]>([]);
   const [orderedIds, setOrderedIds] = useState<string[]>([]);
   const [searchText, setSearchText] = useState('');
-  const [catFilter, setCatFilter] = useState('all');
-  const [gradeFilter, setGradeFilter] = useState('all');
+  const [axisFilter, setAxisFilter] = useState('all');
+  const [sectorFilter, setSectorFilter] = useState('all');
   const [diffFilter, setDiffFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
@@ -130,18 +141,20 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
     if (!open || !examId) return;
     const load = async () => {
       const [{ data: qs }, { data: eqs }, { data: ss }] = await Promise.all([
-        supabase.from('questions').select(QUESTION_SELECT).order('created_at', { ascending: false }),
+        supabase.from('questions').select(QUESTION_SELECT_CLASSIFIED).order('created_at', { ascending: false }),
         supabase.from('exam_questions').select('question_id, order_num').eq('exam_id', examId).order('order_num'),
         supabase.from('question_sets').select('*').order('created_at', { ascending: false }),
       ]);
-      if (qs) setAllQuestions(qs.map(toLegacyQuestion));
+      if (qs) setRawQuestions(qs.map(toLegacyQuestion));
       if (ss) setAllSets(ss.map(toLegacySet));
-      setOrderedIds((eqs || []).map((eq: any) => eq.question_id));
+      const ids = Array.from(new Set<string>((eqs || []).map((eq: any) => eq.question_id)));
+      setInitialIds(ids);
+      setOrderedIds(ids);
     };
     load();
     setSearchText('');
-    setCatFilter('all');
-    setGradeFilter('all');
+    setAxisFilter('all');
+    setSectorFilter('all');
     setDiffFilter('all');
     setTypeFilter('all');
     setDateFrom('');
@@ -152,17 +165,50 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
 
   useEffect(() => {
     setPage(1);
-  }, [searchText, catFilter, gradeFilter, diffFilter, typeFilter, tagFilter, dateFrom, dateTo, sortKey, sortDir, pageSize]);
+  }, [searchText, axisFilter, sectorFilter, diffFilter, typeFilter, tagFilter, dateFrom, dateTo, sortKey, sortDir, pageSize]);
 
 
 
   const selectedSet = useMemo(() => new Set(orderedIds), [orderedIds]);
 
+  // 비활성 문항은 플랫폼 관리자이거나 이미 이 시험에 배정된 경우만 보인다.
+  const allQuestions = useMemo(() => {
+    const assignedIds = new Set(initialIds);
+    return rawQuestions.filter(q => pickerVisible(q, { isPlatformAdmin, assignedIds }));
+  }, [rawQuestions, initialIds, isPlatformAdmin]);
+
+  const compositionById = useMemo(
+    () => new Map(allQuestions.map(q => [q.id as string, toCompositionItem(q)])),
+    [allQuestions],
+  );
+
+  const primaryCodeById = useMemo(() => {
+    const m = new Map<string, string | null>();
+    for (const q of allQuestions) {
+      const links: any[] = Array.isArray(q.question_competencies) ? q.question_competencies : [];
+      m.set(q.id, primaryCompetencyCode(
+        links.map(l => ({ code: l?.competencies?.code, weight: l?.weight })).filter(c => typeof c.code === 'string'),
+      ));
+    }
+    return m;
+  }, [allQuestions]);
+
+  const summary = useMemo(
+    () => summarizeComposition(
+      orderedIds.map(id => compositionById.get(id)).filter((x): x is NonNullable<typeof x> => !!x),
+    ),
+    [orderedIds, compositionById],
+  );
+
   const tagStats = useMemo(() => collectTagStats(allQuestions), [allQuestions]);
 
   const filtered = useMemo(() => allQuestions.filter(q => {
-    if (catFilter !== 'all' && q.category !== catFilter) return false;
-    if (gradeFilter !== 'all' && q.grade !== gradeFilter) return false;
+    const item = compositionById.get(q.id);
+    if (axisFilter !== 'all') {
+      if (axisFilter === 'unclassified') { if (item?.axis && item?.sector) return false; }
+      else if (item?.axis !== axisFilter) return false;
+    }
+    if (sectorFilter !== 'all' && item?.sector !== sectorFilter) return false;
     if (diffFilter !== 'all' && q.difficulty !== diffFilter) return false;
     if (typeFilter !== 'all' && q.type !== typeFilter) return false;
     if (tagFilter.length > 0) {
@@ -183,7 +229,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
         !(q.tags || []).some((t: string) => t.toLowerCase().includes(s))) return false;
     }
     return true;
-  }), [allQuestions, catFilter, gradeFilter, diffFilter, typeFilter, tagFilter, dateFrom, dateTo, searchText]);
+  }), [allQuestions, compositionById, axisFilter, sectorFilter, diffFilter, typeFilter, tagFilter, dateFrom, dateTo, searchText]);
 
   const getSortValue = (q: any, key: SortKey): any => {
     if (key === 'selected') {
@@ -194,9 +240,13 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
       const order: Record<string, number> = { easy: 1, medium: 2, hard: 3 };
       return order[q.difficulty] ?? 99;
     }
-    if (key === 'grade') {
-      const order: Record<string, number> = { green: 1, blue: 2, black: 3, '전문인재': 4 };
-      return order[q.grade] ?? 99;
+    if (key === 'axis') {
+      const axis = compositionById.get(q.id)?.axis;
+      return axis ? AXIS_ORDER.indexOf(axis) + 1 : 99;
+    }
+    if (key === 'sector') {
+      const sector = compositionById.get(q.id)?.sector;
+      return sector ? SECTOR_ORDER.indexOf(sector) + 1 : 99;
     }
     return q[key] ?? '';
   };
@@ -211,7 +261,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
       return 0;
     });
     return arr;
-  }, [filtered, sortKey, sortDir, orderedIds]);
+  }, [filtered, sortKey, sortDir, orderedIds, compositionById]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const paged = useMemo(
@@ -256,6 +306,16 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
     return map;
   }, [allQuestions]);
 
+  // 비활성이라 선택 목록에서 빠진 세트 소속 문항 수(필터 전 원본 기준) — 세트 일괄 선택 때 추가되지 않음을 알린다.
+  const excludedBySetId = useMemo(() => {
+    const visible = new Set(allQuestions.map(q => q.id as string));
+    const map: Record<string, number> = {};
+    rawQuestions.forEach(q => {
+      if (q.set_id && !visible.has(q.id as string)) map[q.set_id] = (map[q.set_id] || 0) + 1;
+    });
+    return map;
+  }, [rawQuestions, allQuestions]);
+
   const setsWithQuestions = useMemo(
     () => allSets.filter(s => (questionsBySetId[s.id] || []).length > 0),
     [allSets, questionsBySetId]
@@ -290,22 +350,46 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
   };
 
   const saveQuestionSelection = async () => {
-    await supabase.from('exam_questions').delete().eq('exam_id', examId);
-    const inserts = orderedIds.map((qId, i) => ({
-      exam_id: examId,
-      question_id: qId,
-      order_num: i + 1,
-    }));
-    if (inserts.length > 0) {
-      const { error } = await supabase.from('exam_questions').insert(inheritOrg<'exam_questions'>(inserts));
-      if (error) { toast({ title: '저장 실패', description: error.message, variant: 'destructive' }); return; }
-    }
-    toast({ title: `${inserts.length}개 문제가 시험에 배정되었습니다.` });
-    onOpenChange(false);
-    onSaved();
-  };
+    if (saving) return;
+    setSaving(true);
+    try {
+      // 바뀐 것만 반영한다: 삭제 → 순서 변경 → 추가. 유지 문항은 다시 넣지 않는다.
+      const { remove, insert, reorder } = planExamQuestionSave(initialIds, orderedIds);
+      let failure: string | null = null;
 
-  const totalScore = allQuestions.filter(q => selectedSet.has(q.id)).reduce((s, q) => s + q.max_score, 0);
+      if (remove.length > 0) {
+        const { error } = await supabase.from('exam_questions').delete().eq('exam_id', examId).in('question_id', remove);
+        if (error) failure = error.message;
+      }
+      for (const r of reorder) {
+        if (failure) break;
+        const { data, error } = await supabase.from('exam_questions').update({ order_num: r.order_num })
+          .eq('exam_id', examId).eq('question_id', r.question_id).select('question_id');
+        if (error) failure = error.message;
+        else if (!data || data.length === 0) failure = '시험 문항이 이미 변경되었습니다. 다시 시도해 주세요.';
+      }
+      if (!failure && insert.length > 0) {
+        const rows = insert.map(r => ({ exam_id: examId, question_id: r.question_id, order_num: r.order_num }));
+        const { error } = await supabase.from('exam_questions').insert(inheritOrg<'exam_questions'>(rows));
+        if (error) failure = error.message;
+      }
+
+      if (failure) {
+        // 일부만 반영됐을 수 있으니 DB 기준으로 저장 기준선을 다시 맞춘다(선택 상태는 유지).
+        const { data: eqs } = await supabase.from('exam_questions').select('question_id, order_num')
+          .eq('exam_id', examId).order('order_num');
+        if (eqs) setInitialIds(Array.from(new Set<string>(eqs.map((eq: any) => eq.question_id))));
+        toast({ title: '저장 실패', description: failure, variant: 'destructive' });
+        return;
+      }
+      setInitialIds(orderedIds);
+      toast({ title: `${orderedIds.length}개 문제가 시험에 배정되었습니다.` });
+      onOpenChange(false);
+      onSaved();
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -315,9 +399,11 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
         </DialogHeader>
 
         {/* Summary */}
-        <div className="text-[12px] text-muted-foreground shrink-0">
-          선택된 문제: <span className="font-medium text-foreground">{orderedIds.length}개</span> | 총 배점: <span className="font-medium text-foreground">{totalScore}점</span>
-          {filtered.length !== allQuestions.length && ` | 검색 결과: ${filtered.length}개`}
+        <div className="shrink-0 space-y-1">
+          <CompositionSummaryPanel summary={summary} />
+          {filtered.length !== allQuestions.length && (
+            <div className="text-[12px] text-muted-foreground">검색 결과: {filtered.length}개</div>
+          )}
         </div>
 
         {/* 세트 일괄 선택 */}
@@ -331,6 +417,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
                 const allChecked = selectedCount === setQs.length;
                 const someChecked = selectedCount > 0 && !allChecked;
                 const sumScore = setQs.reduce((acc, q) => acc + (q.max_score || 0), 0);
+                const excluded = excludedBySetId[s.id] || 0;
                 return (
                   <label
                     key={s.id}
@@ -355,6 +442,9 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
                       <span className="text-muted-foreground whitespace-nowrap text-[11px]">
                         {selectedCount}/{setQs.length}과목 · {sumScore}점
                       </span>
+                      {excluded > 0 && (
+                        <span className="text-amber-700 whitespace-nowrap text-[10px]">비활성 {excluded}문항 제외</span>
+                      )}
                     </div>
                   </label>
                 );
@@ -494,23 +584,23 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
               ))}
             </SelectContent>
           </Select>
-          <Select value={gradeFilter} onValueChange={setGradeFilter}>
-            <SelectTrigger className="w-[80px] text-[12px] h-7"><SelectValue placeholder="등급" /></SelectTrigger>
+          <Select value={axisFilter} onValueChange={setAxisFilter}>
+            <SelectTrigger className="w-[100px] text-[12px] h-7"><SelectValue placeholder="축" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-[12px]">전체 등급</SelectItem>
-              <SelectItem value="green" className="text-[12px]">그린</SelectItem>
-              <SelectItem value="blue" className="text-[12px]">블루</SelectItem>
-              <SelectItem value="black" className="text-[12px]">블랙</SelectItem>
-              <SelectItem value="전문인재" className="text-[12px]">전문인재</SelectItem>
+              <SelectItem value="all" className="text-[12px]">전체 축</SelectItem>
+              {AXIS_ORDER.map(a => (
+                <SelectItem key={a} value={a} className="text-[12px]">{AXIS_LABELS[a]}</SelectItem>
+              ))}
+              <SelectItem value="unclassified" className="text-[12px]">미분류</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={catFilter} onValueChange={setCatFilter}>
-            <SelectTrigger className="w-[100px] text-[12px] h-7"><SelectValue placeholder="카테고리" /></SelectTrigger>
+          <Select value={sectorFilter} onValueChange={setSectorFilter}>
+            <SelectTrigger className="w-[80px] text-[12px] h-7"><SelectValue placeholder="분야" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all" className="text-[12px]">전체 카테고리</SelectItem>
-              <SelectItem value="생성형AI활용" className="text-[12px]">생성형AI활용</SelectItem>
-              <SelectItem value="데이터분석" className="text-[12px]">데이터분석</SelectItem>
-              <SelectItem value="서비스구현" className="text-[12px]">서비스구현</SelectItem>
+              <SelectItem value="all" className="text-[12px]">전체 분야</SelectItem>
+              {SECTOR_ORDER.map(k => (
+                <SelectItem key={k} value={k} className="text-[12px]">{SECTOR_LABELS[k]}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={diffFilter} onValueChange={setDiffFilter}>
@@ -560,8 +650,8 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
                 <TableHead className="text-[12px] w-[36px] px-1">선택</TableHead>
                 <TableHead className="text-[12px] w-[42px] px-1">{renderSort('번호', 'selected')}</TableHead>
                 <TableHead className="text-[12px] w-[58px] px-1">{renderSort('유형', 'type')}</TableHead>
-                <TableHead className="text-[12px] w-[48px] px-1">{renderSort('등급', 'grade')}</TableHead>
-                <TableHead className="text-[12px] w-[72px] px-1">{renderSort('카테고리', 'category')}</TableHead>
+                <TableHead className="text-[12px] w-[96px] px-1">{renderSort('축', 'axis')}</TableHead>
+                <TableHead className="text-[12px] w-[48px] px-1">{renderSort('분야', 'sector')}</TableHead>
                 <TableHead className="text-[12px] w-[42px] px-1">{renderSort('난이도', 'difficulty')}</TableHead>
                 <TableHead className="text-[12px] px-1">문제 내용</TableHead>
                 <TableHead className="text-[12px] w-[40px] px-1">{renderSort('배점', 'max_score')}</TableHead>
@@ -572,6 +662,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
             <TableBody>
               {paged.map(q => {
                 const orderIdx = orderedIds.indexOf(q.id);
+                const item = compositionById.get(q.id);
                 return (
                   <TableRow
                     key={q.id}
@@ -594,10 +685,19 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
                       </Badge>
                     </TableCell>
                     <TableCell className="py-2">
-                      {q.grade ? <GradeBadge grade={q.grade} className="text-[10px]" /> : <span className="text-[11px] text-muted-foreground">-</span>}
+                      {item?.axis ? (
+                        <div className="text-[11px] leading-tight">
+                          <div>{AXIS_LABELS[item.axis]}</div>
+                          {primaryCodeById.get(q.id) && (
+                            <div className="text-[10px] text-muted-foreground">{primaryCodeById.get(q.id)}</div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">미분류</span>
+                      )}
                     </TableCell>
-                    <TableCell className="py-2">
-                      <Badge variant="outline" className={cn("text-[10px] whitespace-nowrap", categoryColors[q.category])}>{q.category}</Badge>
+                    <TableCell className="py-2 text-[11px] whitespace-nowrap">
+                      {item?.sector ? SECTOR_LABELS[item.sector] : <span className="text-muted-foreground">-</span>}
                     </TableCell>
                     <TableCell className="py-2">
                       <Badge variant="outline" className={cn("text-[10px] whitespace-nowrap", difficultyColors[q.difficulty as QuestionDifficulty])}>
@@ -605,6 +705,9 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
                       </Badge>
                     </TableCell>
                     <TableCell className="text-[12px] py-2 max-w-[160px] truncate">
+                      {q.is_active === false && (
+                        <Badge variant="outline" className="mr-1 text-[9px] px-1 py-0 text-muted-foreground">비활성</Badge>
+                      )}
                       {q.content.split('\n')[0].replace('## ', '')}
                     </TableCell>
                     <TableCell className="text-[12px] py-2 text-center">{q.max_score}점</TableCell>
@@ -677,7 +780,7 @@ export function QuestionPickerDialog({ open, onOpenChange, examId, onSaved }: Qu
 
         <DialogFooter className="shrink-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>취소</Button>
-          <Button onClick={saveQuestionSelection}>저장 ({orderedIds.length}개)</Button>
+          <Button onClick={saveQuestionSelection} disabled={saving}>저장 ({orderedIds.length}개)</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

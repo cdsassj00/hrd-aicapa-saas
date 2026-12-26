@@ -68,3 +68,11 @@ psql "$DB_URL" \
   --tuples-only \
   -v ON_ERROR_STOP=1 \
   -f "$ROOT/supabase/tests/chain_questions.sql"
+
+echo "▶ 비활성 문항 출제 가드 테스트(고객사 신규 출제 차단·플랫폼 관리자·순서 변경 허용): ${DB_URL%%\?*}"
+psql "$DB_URL" \
+  --no-psqlrc \
+  --quiet \
+  --tuples-only \
+  -v ON_ERROR_STOP=1 \
+  -f "$ROOT/supabase/tests/inactive_question_guard.sql"

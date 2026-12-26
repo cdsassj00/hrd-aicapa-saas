@@ -15,6 +15,7 @@ import { ExamGrade, ExamStatus } from '@/types';
 import { Plus, Pencil, Trash2, Video, VideoOff, ListChecks, Users, Sparkles, Loader2, FileText, Copy, Key } from 'lucide-react';
 import { downloadAnswerKey } from '@/lib/examBulkExport';
 import { QuestionPickerDialog } from '@/components/exam/QuestionPickerDialog';
+import ExamCompositionButton from '@/components/exam/ExamCompositionButton';
 import { InvitationManager } from '@/components/InvitationManager';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
@@ -78,7 +79,7 @@ export default function ExamManagePage() {
   };
 
   const openCreate = () => {
-    setEditExam({ status: 'draft', grade: 'green', duration_minutes: 90, max_participants: 80, exam_date: new Date().toISOString().split('T')[0], registration_mode: 'open', instructions: DEFAULT_INSTRUCTIONS });
+    setEditExam({ status: 'draft', grade: null, duration_minutes: 90, max_participants: 80, exam_date: new Date().toISOString().split('T')[0], registration_mode: 'open', instructions: DEFAULT_INSTRUCTIONS });
     setEditOpen(true);
   };
 
@@ -145,7 +146,7 @@ export default function ExamManagePage() {
 
     const payload = {
       title: editExam.title,
-      grade: editExam.grade,
+      grade: editExam.grade || null,
       exam_date: examDateISO,
       duration_minutes: editExam.duration_minutes,
       max_participants: editExam.max_participants,
@@ -284,6 +285,7 @@ export default function ExamManagePage() {
                     <ListChecks className="h-3.5 w-3.5" />
                     {examQuestionCounts[exam.id] || 0}개
                   </Button>
+                  <ExamCompositionButton examId={exam.id} />
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
@@ -370,9 +372,10 @@ export default function ExamManagePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-[12px]">등급</Label>
-                <Select value={editExam.grade} onValueChange={v => setEditExam((p: any) => ({ ...p, grade: v }))}>
+                <Select value={editExam.grade ?? 'none'} onValueChange={v => setEditExam((p: any) => ({ ...p, grade: v === 'none' ? null : v }))}>
                   <SelectTrigger className="text-[12px]"><SelectValue /></SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="none">선택 안 함</SelectItem>
                     <SelectItem value="green">그린</SelectItem>
                     <SelectItem value="blue">블루</SelectItem>
                     <SelectItem value="black">블랙</SelectItem>
